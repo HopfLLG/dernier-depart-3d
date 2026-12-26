@@ -168,6 +168,9 @@ func _tuer(n: String, t: Dictionary) -> void:
 		var schild := _schild(t.panneau, Vector3(t.x, TUERHOEHE + 0.25, t.z) + (Vector3(0, 0, 0.13) if laengs else Vector3(0.13, 0, 0)) * seite, 52)
 		schild.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		schild.double_sided = false
+		schild.modulate = Color(1.0, 0.97, 0.9)  # hell auf dem blauen Blech
+		schild.outline_modulate = Color(0.13, 0.2, 0.33)
+		schild.outline_size = 4
 		schild.rotation.y = (0.0 if laengs else PI / 2) + (0.0 if seite == 1 else PI)
 		schild.visibility_range_begin = 0
 		schild.visibility_range_end = 20

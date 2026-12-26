@@ -30,6 +30,7 @@ for n in sorted(os.listdir(os.path.join(WURZEL, "godot", "skripte"))):
         godot("--check-only", "--script", "res://skripte/" + n)
 godot("--export-release", "Web", os.path.join(WEB, "index.html"))
 godot("--export-pack", "Kapitel2", os.path.join(WEB, "kapitel2.pck"))
+godot("--export-pack", "Technik", os.path.join(WEB, "technik.pck"))
 
 os.environ["ZIEL"] = os.path.join(WEB, "LIZENZEN.txt")
 godot("-s", os.path.join(WURZEL, "werkzeuge", "lizenzen.gd"))
@@ -41,13 +42,14 @@ if (url or schluessel) and not (url.startswith("https://") and schluessel.starts
     print("ACHTUNG: konfig.json enthaelt keine gueltige Adresse mit sb_publishable_-Schluessel, der Build bleibt ohne Server")
     konfig["supabase_url"] = konfig["supabase_key"] = ""
 konfig["kapitel"] = {}
-daten = open(os.path.join(WEB, "kapitel2.pck"), "rb").read()
-konfig["kapitel"]["kapitel2"] = {"sha256": hashlib.sha256(daten).hexdigest(), "groesse": len(daten)}
+for k in ("kapitel2", "technik"):
+    daten = open(os.path.join(WEB, k + ".pck"), "rb").read()
+    konfig["kapitel"][k] = {"sha256": hashlib.sha256(daten).hexdigest(), "groesse": len(daten)}
 json.dump(konfig, open(os.path.join(WEB, "konfig.json"), "w"))
 open(os.path.join(WEB, ".nojekyll"), "w").close()
 
 # Vorrat fuer den Start ohne Netz
-vorrat = [n for n in sorted(os.listdir(WEB)) if n not in (".nojekyll", "kapitel2.pck", "LIZENZEN.txt")]
+vorrat = [n for n in sorted(os.listdir(WEB)) if n not in (".nojekyll", "kapitel2.pck", "technik.pck", "LIZENZEN.txt")]
 fassung = hashlib.sha256(b"".join(open(os.path.join(WEB, n), "rb").read() for n in vorrat)).hexdigest()[:16]
 sw = open(os.path.join(WURZEL, "werkzeuge", "ohnenetz.js")).read().replace("%FASSUNG%", fassung).replace("%DATEIEN%", json.dumps(["./"] + vorrat))
 open(os.path.join(WEB, "ohnenetz.js"), "w").write(sw)
@@ -58,7 +60,7 @@ for n in sorted(os.listdir(WEB)):
     # GitHub Pages komprimiert Text und WebAssembly, .pck nicht
     g = len(gzip.compress(d, 6)) if n.endswith((".wasm", ".js", ".html", ".json")) else len(d)
     print(f"{n:42}{len(d) / MB:8.2f} MB  geladen {g / MB:6.2f} MB")
-    if n != "kapitel2.pck":
+    if n not in ("kapitel2.pck", "technik.pck", "LIZENZEN.txt"):
         start += g
 print(f"Start zusammen: {start / MB:.1f} MB (Grenze {GRENZE_START / MB:.0f})")
 if start > GRENZE_START or len(daten) > GRENZE_KAPITEL:
