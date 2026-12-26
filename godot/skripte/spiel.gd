@@ -10,7 +10,10 @@ const Fenster := preload("res://skripte/fenster.gd")
 const Speicher := preload("res://skripte/speicher.gd")
 const Klang := preload("res://skripte/klang.gd")
 const PAKET := "drehbuch"
+const Vorspann := preload("res://skripte/vorspann.gd")
 const STIMMEN := "stimmen"
+const VORSPANN := "vorspann"
+const NAMEN := {"vorspann": "Prologue", "stimmen": "Voix"}
 const NAH := 1.9
 ## Knoten bzw. Merker, bei denen die Kiste aufgeht: [Merker, Knoten] je Stufe
 const KISTE := {"zu": "visseuse_donnee", "rolle": "ouverture", "auf": "decouverte", "offen": "bords"}
@@ -51,6 +54,10 @@ var _signalpause := 0.0  ## kurz nach einem Signal wartet die Stimme
 var _ladetext := ""
 var _tuerstand := []
 var _nur_stimmen := false
+var vorspann: Node3D
+var _vorspann_daten := {}
+var _passer := ""
+var _fehlt := {}        ## Pakete, die es auf dem Server nicht gibt
 
 
 func _ready() -> void:
@@ -87,16 +94,28 @@ func _ready() -> void:
 		gehalten = "" if gehalten == o else o
 		_zeigen())
 	ui.ton_gewaehlt.connect(_ton_an)
-	ui.fortsetzen.connect(func() -> void: _spielen(_gespeichert()))
+	ui.fortsetzen.connect(func() -> void:
+		if _vorspann_offen():
+			_vorspann_an(true)
+		else:
+			_spielen(_gespeichert()))
+	ui.ueberspringen.connect(func() -> void:
+		_passer = ""
+		_karte = true
+		ui.ueberspringen_feld(vorspann.d.text.ueberspringen, vorspann.d.text.ueberspringen_wer, "", ""))
+	ui.zahl.connect(_passer_zahl)
 	ui.neues_spiel.connect(func() -> void:
-		if _gespeichert() != null:
+		if _gespeichert() != null or _vorspann_offen():
 			ui.frage_neu()
 		else:
-			_spielen(kern.neu()))
+			_neu())
 	ui.stand_code.connect(_stand_code)
 	ui.schalter.connect(_schalter)
 	ui.geklickt.connect(func() -> void: klang.signal_("klick"))
 	ui.noch_einmal.connect(func() -> void:
+		if vorspann:
+			vorspann.noch_einmal()
+			return
 		_ton_aus()
 		_gesagt = ""
 		_zeigen())
@@ -105,7 +124,7 @@ func _ready() -> void:
 		ui.code_feld("Tapez le code de la classe. Bitte den Klassencode eintippen."))
 	pakete.fortschritt.connect(func(a: float) -> void:
 		if _ladetext != "":
-			_ladetext = "Voix : %d %%" % roundi(a * 100)
+			_ladetext = "%s : %d %%" % [_ladetext.get_slice(" : ", 0), roundi(a * 100)]
 			ui.ladestand(_ladetext))
 	ui.code_eingegeben.connect(_klassencode)
 	ui.ohne_code.connect(func() -> void:
@@ -142,18 +161,29 @@ func _klassencode(code: String) -> void:
 
 ## Nach dem Drehbuch im Hintergrund. Fehlt das Paket auf dem Server, bleibt das Spiel stumm, aber spielbar.
 func _stimmen_laden(code: String) -> String:
-	if pakete.paket_da(STIMMEN) or _ladetext != "":
+	if _ladetext != "":
 		return ""
-	_ladetext = "Voix : 0 %"
-	if not im_spiel:
-		_titel()
-	var x: String = await pakete.mit_code(STIMMEN, code)
-	_ladetext = ""
-	if x == "":
-		klang.stimmen_oeffnen("user://%s.zip" % STIMMEN)
-	else:
-		push_warning("Stimmen: " + x)
-	if not im_spiel and _karte and ui.knoepfe.has("neu"):
+	var x := ""
+	for n: String in [VORSPANN, STIMMEN]:
+		if pakete.paket_da(n):
+			continue
+		_ladetext = "%s : 0 %%" % NAMEN[n]
+		if not im_spiel and not vorspann:
+			_titel()
+		var y: String = await pakete.mit_code(n, code)
+		_ladetext = ""
+		if y == "" and n == VORSPANN:
+			_vorspann_oeffnen()
+		elif y == "":
+			klang.stimmen_oeffnen("user://%s.zip" % STIMMEN)
+		else:
+			print("%s: %s" % [n, y])
+			_fehlt[n] = true
+			if n == STIMMEN:
+				x = y
+	if vorspann:
+		vorspann.noch_einmal()
+	elif not im_spiel and _karte and ui.knoepfe.has("neu"):
 		_titel()
 	elif im_spiel and not f.is_empty():
 		_gesagt = ""
@@ -162,9 +192,12 @@ func _stimmen_laden(code: String) -> String:
 
 
 func _stimmenstand() -> String:
-	if demo or klang.stimmen != null:
+	if demo:
 		return ""
-	return _ladetext if _ladetext != "" else "holen" if pakete.server_da() else ""
+	if _ladetext != "":
+		return _ladetext
+	var fehlt := (klang.stimmen == null) or (_vorspann_daten.is_empty() and not _fehlt.has(VORSPANN))
+	return "holen" if fehlt and pakete.server_da() else ""
 
 
 ## Safari oeffnet die Dateiauswahl nur bei einem Tipp auf ein echtes Seitenelement.
@@ -188,6 +221,10 @@ func _dateiknopf(an: bool) -> void:
 
 
 func _aus_datei(daten: PackedByteArray) -> void:
+	if pakete.aus_datei(VORSPANN, daten, "vorspann.json") == "":
+		ui.code_abfrage(pakete.server_da(), "Demofassung ansehen")
+		ui._meldung.text = "Der Vorspann ist geladen. Jetzt noch drehbuch.zip öffnen."
+		return
 	if pakete.aus_datei(STIMMEN, daten, "lippen.json") == "":
 		klang.stimmen_oeffnen("user://%s.zip" % STIMMEN)
 		ui.code_abfrage(pakete.server_da(), "Demofassung ansehen")
@@ -204,6 +241,7 @@ func _aus_datei(daten: PackedByteArray) -> void:
 func _paket() -> void:
 	demo = false
 	_dateien = pakete.lesen(PAKET)
+	_vorspann_oeffnen()
 	if klang.stimmen == null and pakete.paket_da(STIMMEN):
 		klang.stimmen_oeffnen("user://%s.zip" % STIMMEN)
 	_laden(_dateien.get("drehbuch.json", PackedByteArray()), _dateien)
@@ -279,12 +317,91 @@ func _gespeichert() -> Variant:
 
 
 func _titel(hinweis := "") -> void:
+	_vorspann_weg()
 	_nur_stimmen = false
 	im_spiel = false
 	_karte = true
 	spieler.gesperrt = true
 	klang.schweig()
-	ui.start(kern.d.titel, _gespeichert() != null, hinweis, _stimmenstand())
+	ui.start(kern.d.titel, _gespeichert() != null or _vorspann_offen(), hinweis, _stimmenstand())
+
+
+## Neue Ermittlung: erst der Vorspann, wenn sein Paket da ist
+func _neu() -> void:
+	if demo or _vorspann_daten.is_empty():
+		_spielen(kern.neu())
+	else:
+		_vorspann_an(false)
+
+
+func _vorspann_oeffnen() -> void:
+	if not pakete.paket_da(VORSPANN):
+		return
+	var a: Dictionary = pakete.lesen(VORSPANN)
+	var w = JSON.parse_string(a.get("vorspann.json", PackedByteArray()).get_string_from_utf8())
+	if w is Dictionary and w.get("format") == 1:
+		_vorspann_daten = {"d": w, "dateien": a}
+
+
+func _vorspann_offen() -> bool:
+	return not demo and not _vorspann_daten.is_empty() and Vorspann.gespeichert()
+
+
+func _vorspann_bauen() -> void:
+	im_spiel = false
+	_karte = false
+	f = {}
+	ui.karte_weg()
+	welt.visible = false
+	spieler.gesperrt = true
+	klang.raum("schule")
+	vorspann = Vorspann.new()
+	add_child(vorspann)
+	vorspann.bauen(self, _vorspann_daten.d, _vorspann_daten.dateien)
+
+
+func _vorspann_an(weiter_: bool) -> void:
+	_vorspann_bauen()
+	vorspann.fertig.connect(_vorspann_fertig)
+	vorspann.beginnen(weiter_)
+
+
+func _vorspann_fertig() -> void:
+	Vorspann.vergessen()
+	_vorspann_weg()
+	_spielen(kern.neu())
+
+
+func _vorspann_weg() -> void:
+	if vorspann:
+		vorspann.abbauen()
+		vorspann = null
+		welt.visible = true
+		spieler.current = true
+
+
+func _rueckfahrt(bilanz: String) -> void:
+	_vorspann_bauen()
+	vorspann.zum_titel.connect(func() -> void: _titel())
+	vorspann.rueckfahrt(bilanz)
+
+
+## Ueberspringen nur mit dem Code der Lehrkraft
+func _passer_zahl(z: String) -> void:
+	_passer = _passer.left(-1) if z == "" else _passer + z
+	var falsch: bool = _passer.length() == 4 and _passer != vorspann.d.passer
+	if _passer == vorspann.d.passer:
+		_vorspann_fertig()
+		return
+	if falsch:
+		klang.signal_("hilfe")
+		_passer = ""
+	ui.ueberspringen_feld(vorspann.d.text.ueberspringen, vorspann.d.text.ueberspringen_wer, _passer, ui._beide(vorspann.d.text.falsch) if falsch else "")
+
+
+func _bilanz() -> String:
+	var m := maxi(1, roundi((Time.get_ticks_msec() - _beginn) / 60000.0))
+	return "%d min · %d aide%s" % [m, _hilfen, "" if _hilfen == 1 else "s"]
 
 
 func _spielen(stand: Dictionary) -> void:
@@ -348,7 +465,7 @@ func _schalter(n: String) -> void:
 		"titel":
 			_titel()
 		"neu":
-			_spielen(kern.neu())
+			_neu()
 		_:
 			regler[n] = not regler[n]
 			_regler_neu()
@@ -360,7 +477,9 @@ func _regler_neu() -> void:
 	ui.de = regler.de
 	spieler.sanft = regler.ruhig
 	klang.stellen(regler)
-	if not im_spiel:
+	if vorspann:
+		vorspann.auffrischen()
+	elif not im_spiel:
 		_titel()
 	else:
 		_zeigen()
@@ -506,6 +625,9 @@ func _antworten() -> Array:
 
 
 func _weiter() -> void:
+	if vorspann:
+		vorspann.weiter()
+		return
 	if f.is_empty():
 		return
 	if not _letzte():
@@ -516,6 +638,12 @@ func _weiter() -> void:
 
 
 func _waehlen(id: String) -> void:
+	if vorspann:
+		vorspann.waehlen(id)
+		return
+	if id == "zug" and not f.is_empty():
+		_rueckfahrt(_bilanz())
+		return
 	if f.is_empty() or f.knoten == null or not _letzte():
 		return
 	var ton := ""
@@ -538,6 +666,10 @@ func _waehlen(id: String) -> void:
 
 func _schliessen() -> void:
 	_ton_aus()
+	if vorspann:
+		_karte = false
+		ui.karte_weg()
+		return
 	if _karte and not im_spiel:
 		_titel()
 		return
@@ -550,7 +682,7 @@ func _schliessen() -> void:
 
 
 func _carnet() -> void:
-	if not im_spiel:
+	if not im_spiel and not vorspann:
 		return
 	_karte = true
 	_neue_notiz = false
@@ -642,10 +774,11 @@ func _zeigen() -> void:
 			if n.has("halte"):
 				x.code = kern.code(Kern.anwenden(e, {"flags": [n.halte.merker]}))
 				x.code_text = "Notez ce code pour le chapitre %d :" % n.halte.kapitel + ("\nSchreibt diesen Code für Kapitel %d auf:" % n.halte.kapitel if regler.de else "")
-				var min_ := maxi(1, roundi((Time.get_ticks_msec() - _beginn) / 60000.0))
-				x.bilanz = "%d min · %d aide%s" % [min_, _hilfen, "" if _hilfen == 1 else "s"]
+				x.bilanz = _bilanz()
 			if n.get("ui", "") == "fin":
 				x.schliessbar = true
+				if not _vorspann_daten.is_empty() and not demo:
+					x.antworten = x.get("antworten", []) + [_vorspann_daten.d.text.zug.merged({"id": "zug"})]
 	x.stimme = klang.hat_stimme(l.qui, l.fr) and regler.stimmen and regler.ton
 	ui.dialog(x)
 	ui.ton_laeuft(_tonstueck)
@@ -713,6 +846,13 @@ func _melden() -> void:
 	var b = JavaScriptBridge.eval("(() => { const b = window.__befehl; window.__befehl = null; return b ? JSON.stringify(b) : '' })()", true)
 	if b:
 		var w: Dictionary = JSON.parse_string(str(b))
+		if w.has("rueckfahrt"):
+			_rueckfahrt(_bilanz())
+		if w.has("vorspann") and vorspann:
+			Speicher.schreiben(Vorspann.MERK, w.vorspann)
+			_vorspann_weg()
+			_vorspann_daten.d.klasse.url = w.get("klasse", _vorspann_daten.d.klasse.url)
+			_vorspann_an(true)
 		if w.has("blick"):
 			spieler.pfad = PackedVector2Array()
 			spieler.ziel_drehung = null
@@ -742,7 +882,7 @@ func _melden() -> void:
 		"geht": not spieler.pfad.is_empty(), "stellen": stellen, "im_spiel": im_spiel, "karte": _karte, "e": e, "ziel": kern.ziel(e).point, "raute": welt._raute.visible,
 		"knoten": f.get("knoten"), "zeile": f.zeilen[f.i].fr if not f.is_empty() and f.zeilen.size() else "", "offen": not f.is_empty(),
 		"unterkante": ui._dialog.get_global_rect().end.y if ui._dialog.visible else 0.0, "oberkante": ui._dialog.global_position.y if ui._dialog.visible else 0.0,
-		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "stimme": klang.spricht(), "mund": klang.mund(), "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo}), true)
+		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "stimme": klang.spricht(), "mund": klang.mund(), "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo, "vorspann": vorspann.zustand() if vorspann else null}), true)
 
 
 func _knopforte() -> Dictionary:

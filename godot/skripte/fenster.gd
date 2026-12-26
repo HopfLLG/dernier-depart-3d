@@ -15,6 +15,8 @@ signal stand_code(text: String)
 signal schalter(name_: String)
 signal noch_einmal
 signal stimmen_holen
+signal ueberspringen
+signal zahl(z: String)
 
 const LEISE := Color(0.42, 0.37, 0.44)
 const GRUEN := Color(0.16, 0.42, 0.24)
@@ -51,6 +53,7 @@ func _ready() -> void:
 	z.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	z.add_theme_constant_override("separation", 8)
 	_kopf.add_child(z)
+	_knopf(z, "passer", "Passer", func() -> void: ueberspringen.emit(), 90).visible = false
 	_knopf(z, "carnet", "Carnet 0", func() -> void: carnet_auf.emit(), 120)
 	_knopf(z, "deutsch", "Deutsch", func() -> void: deutsch.emit(), 100)
 	_knopf(z, "menue", "Menu", func() -> void: menue_auf.emit(), 80)
@@ -168,6 +171,35 @@ func kopf(raum: String, uhr: String, ziel_text: String, notizen: int, neu: bool)
 	knoepfe.carnet.text = "Carnet %d" % notizen
 	markieren(knoepfe.carnet, neu)
 	markieren(knoepfe.deutsch, de)
+	knoepfe.carnet.visible = true
+	passer(false)
+
+
+func passer(an: bool) -> void:
+	knoepfe.passer.visible = an
+
+
+## Zehn Ziffern und Loeschen. tut bekommt die Ziffer, "" beim Loeschen
+func zahlenfeld(wo: Node, vorn: String, tut: Callable) -> void:
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	wo.add_child(g)
+	for z: String in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0"]:
+		var b := _knopf(g, vorn + (z if z != "" else "weg"), z if z != "" else "Effacer", tut.bind(z), 90)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+## Vier Ziffern der Lehrkraft
+func ueberspringen_feld(titel_: Dictionary, wer: Dictionary, code: String, meldung: String) -> void:
+	var v := karte(typo(titel_.fr), 460)
+	_text(v, _beide(wer), 18)
+	_text(v, " ".join((code + "·".repeat(4 - code.length())).split("")), 38)
+	if meldung != "":
+		_text(v, meldung, 18).add_theme_color_override("font_color", ORANGE)
+	zahlenfeld(v, "p_", func(z: String) -> void: zahl.emit(z))
+	_knopf(v, "karte_zu", "Retour", func() -> void: geschlossen.emit())
 
 
 func taschen(liste: Array, namen: Dictionary, gehalten: String) -> void:

@@ -53,10 +53,14 @@ const server = createServer(async (req, res) => {
     let t = ''; for await (const x of req) t += x
     if (!server_.an) return json(503, {})
     const w = JSON.parse(t); if (w.code !== CODE) return json(403, {})
-    if (server_.ohne?.includes(w.paket)) return json(404, {})
+    if (server_.ohne?.includes(w.paket) || !PAKETE[w.paket]) return json(404, {})
     paket = PAKETE[w.paket]; server_.pakete.push(w.paket)
     marke = Math.random().toString(36).slice(2)
     return json(200, { url: `${basis}geheim.zip?token=${marke}`, sha256: createHash('sha256').update(paket).digest('hex') })
+  }
+  if (u.pathname.startsWith('/rest/v1/rpc/')) {
+    let t = ''; for await (const x of req) t += x
+    return server_.an && server_.rpc ? json(200, server_.rpc(u.pathname.slice(13), JSON.parse(t))) : json(503, {})
   }
   if (u.pathname === '/geheim.zip') {
     if (!marke || u.searchParams.get('token') !== marke) return json(400, {})

@@ -24,6 +24,10 @@ shutil.rmtree(WEB, ignore_errors=True)
 os.makedirs(WEB)
 godot("--import")
 print(godot("-s", os.path.join(WURZEL, "tests", "logik.gd")).split("godotengine.org")[-1].strip())
+# Der Export selbst bemerkt Tippfehler in Skripten nicht
+for n in sorted(os.listdir(os.path.join(WURZEL, "godot", "skripte"))):
+    if n.endswith(".gd"):
+        godot("--check-only", "--script", "res://skripte/" + n)
 godot("--export-release", "Web", os.path.join(WEB, "index.html"))
 godot("--export-pack", "Kapitel2", os.path.join(WEB, "kapitel2.pck"))
 

@@ -6,8 +6,8 @@ const Raummodelle := preload("res://skripte/raummodelle.gd")
 const EBENE := 2
 const NAH := 5.5  ## ab hier schaut die Person einen an
 ## Wer wie aussieht: Pruefsumme der Kennung -> Figur. Die Namen selbst stehen nur im Spielpaket.
-const AUSSEHEN := {"7746c2bf": "a", "2dc899c8": "b", "90cc33a4": "c", "65069fc7": "d", "c4cf94e7": "e", "b2744d30": "f", "4e7c524e": "g", "beca7a2d": "h", "a09d599c": "i", "1534cf2a": "j", "d41f1b7f": "c", "5c2a3441": "b"}
-const RUHE := {"a": "stehen", "b": "stehen", "c": "stehen", "d": "stehen_haende", "e": "stehen_huefte", "f": "stehen_huefte", "g": "stehen_haende", "h": "stehen_huefte", "i": "stehen", "j": "stehen"}
+const AUSSEHEN := {"7746c2bf": "a", "2dc899c8": "b", "90cc33a4": "c", "65069fc7": "d", "c4cf94e7": "e", "b2744d30": "f", "4e7c524e": "g", "beca7a2d": "h", "a09d599c": "i", "1534cf2a": "j", "d41f1b7f": "c", "5c2a3441": "b", "0d05845a": "k", "156cf397": "l", "2ad4b476": "m"}
+const RUHE := {"a": "stehen", "b": "stehen", "c": "stehen", "d": "stehen_haende", "e": "stehen_huefte", "f": "stehen_huefte", "g": "stehen_haende", "h": "stehen_huefte", "i": "stehen", "j": "stehen", "k": "stehen", "l": "stehen", "m": "stehen"}
 const STOFF := """
 shader_type spatial;
 render_mode diffuse_lambert_wrap;
@@ -64,7 +64,7 @@ var _mund := 0.0
 
 static func aussehen(wer: String) -> String:
 	var h := wer.sha256_text()
-	return AUSSEHEN.get(h.left(8), "abcdefghij"[h.left(4).hex_to_int() % 10])
+	return AUSSEHEN.get(h.left(8), "abcdefghijklm"[h.left(4).hex_to_int() % 13])
 
 
 func _ready() -> void:

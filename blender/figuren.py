@@ -491,6 +491,30 @@ def _():
     m.kugel((0, .175, 1.215), (.135, .085, .185), "#e0a02e", "brust", STOFF, 20, 13, form=lambda D: np.sign(D) * np.abs(D) ** .72); m.kugel((0, .240, 1.150), (.095, .035, .085), "#c98a1e", "brust", STOFF, 16, 9, form=lambda D: np.sign(D) * np.abs(D) ** .72); return m, 1.62
 
 
+@person("k")  # Juengerer Saalaufseher: dunkelblauer Pullover mit Schulterstuecken, Krawatte, braunes Haar mit Seitenscheitel
+def _():
+    m, R, d = grund(haut="#f0c8a8", haar="#5a3a22", iris="#4f7a6a", hals=.056, form=dict(kiefer=.19, kinn=1.1, nase=1.05, braue=.8), braue=1.15, laecheln=.004, frisur=dict(dick=.013, ansatz="kurz", scheitel=30, pony=((28, -20, 72, .018), (26, -44, 74, .017), (30, 48, 76, .014))), masse=M_, oben="#33507f", hose="#2a3350", schuh="#1a1614", guertel="#1a1614", bund="#2c4570", uhr="#8a5a34")
+    kragen(m, R, "#dfe8f2"); krawatte(m, R, "#3f8a84", 1.24)
+    for v in (1, -1): m.rohr([(v * .090, .002, 1.414), (v * .160, .002, 1.396)], .024, "#e3c27a", w_rumpf, STOFF, 6, .22, (0, 0, 1))
+    ausweis(m, R, .070, 1.24); return m, 1.77
+
+@person("l")  # Besucherin: rotbraune Wellen, gruener Mantel, helles Tuch, Brille
+def _():
+    m, R, d = grund(frau=1, haut="#f3d2ba", haar="#8a4a34", iris="#5a6f4a", lippe="#b8505a", form=dict(kiefer=.28, backen=1.3, alter=.4, nase=1.05), frisur=dict(dick=.016, unten=.150, scheitel=-20, pony=((-24, -36, 70, .018), (-20, 24, 72, .017), (-26, 52, 76, .015))), brille="#3f5a7a", ohrring="#d9a45a", masse=W_, oben="#efe3d0", hose="#6a5a6f", schuh="#5a3a2f", aermel="#6fa08c", bund="#5f8f7c")
+    M = mantel(m, R, "#6fa08c", .56, 32, .045); revers(m, M, 0, "#82b09c", 1.10); knoepfe(m, M, (1.04, .92, .80), "#8a5a34", .006, .045)
+    for x in (.100, -.100): tasche(m, M, x, .84, .085, .080, "#5f8f7c")
+    schal(m, "#f0c9b4", "#e0a894"); return m, 1.66
+
+@person("m")  # Besucher mit Fotoapparat: schwarze Locken, senfgelbe Jacke, gestreiftes Hemd
+def _():
+    m, R, d = grund(haut="#cf9a6c", haar="#1d1512", iris="#4a2f18", hals=.053, form=dict(kiefer=.21, kinn=1.05, nase=1.15, braue=.8), braue=1.3, laecheln=.006, bart=(.55, "#2a1c14"), frisur=dict(dick=.016, ansatz="kurz", locken=(120, .0185)), masse=M_, oben="#f0ebe0", muster=(.026, "#7fa0c0"), hose="#4a5a78", schuh="#efece4", sohle="#d9d4c8", schnuerung="#8a8f98", aermel="#dba83e", bund="#c08f30")
+    J = [(.86, R[0][1] + .022, R[0][2] + .024, -.006)] + [(q[0], q[1] + .014, q[2] + .014, q[3] if len(q) > 3 else 0) for q in R[1:11]]
+    m.huelle(J, "#dba83e", lambda p: w_rumpf(p) if p[2] > 1 else w_schoss(p), n=34, von=22, bis=338, dick=.007); kragen(m, R, "#c9962f")
+    for v in (1, -1): tasche(m, J, v * .115, .95, .072, .075, "#c9962f"); m.rohr([(v * .070, .010, 1.440), (v * .082, vorn(J, 1.34, .08) - .010, 1.34), (v * .055, vorn(J, 1.22, .055) - .016, 1.215)], .0075, "#3a3f4c", w_rumpf, STOFF, 6)
+    y = vorn(J, 1.18, 0); m.kugel((0, y - .020, 1.180), (.064, .026, .042), "#2f333f", "brust", GLATT, 16, 9, form=lambda D: np.sign(D) * np.abs(D) ** .5); m.kugel((0, y - .050, 1.176), (.027, .024, .027), "#4a5060", "brust", GLATT, 14, 9); m.kugel((0, y - .068, 1.176), (.017, .008, .017), "#8fb0cf", "brust", GLATT, 10, 7)
+    return m, 1.75
+
+
 # ------------------------------------------------------------------ Blender-Objekte, Skelett, Bewegungen
 bpy.ops.wm.read_factory_settings(use_empty=True)
 arm = bpy.data.armatures.new("skelett"); rig = bpy.data.objects.new("skelett", arm); bpy.context.collection.objects.link(rig)
@@ -552,7 +576,7 @@ if not nur:
 
 if "bild" in sys.argv:
     sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = 40; sc.cycles.use_denoising = True; sc.view_settings.view_transform = "Standard"
-    posen = dict(a="stehen", b="sprechen", c="stehen", d="stehen_haende", e="sprechen_beide", f="stehen_huefte", g="stehen_haende", h="stehen_huefte", i="stehen", j="stehen")
+    posen = dict(a="stehen", b="sprechen", c="stehen", d="stehen_haende", e="sprechen_beide", f="stehen_huefte", g="stehen_haende", h="stehen_huefte", i="stehen", j="stehen", k="stehen", l="stehen", m="sprechen")
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.55, .60, .68, 1); w.node_tree.nodes["Background"].inputs[1].default_value = .55
     for p, e, g, f in (((-3, -4, 4), 260, 1.5, (1, .92, .82)), ((3, 1.5, 3), 180, 1, (.8, .9, 1))):
         l = bpy.data.lights.new("l", "AREA"); l.energy, l.size, l.color = e, g, f; q = bpy.data.objects.new("l", l); q.location = p; q.rotation_euler = (Vector((0, 0, 1)) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); bpy.context.collection.objects.link(q)

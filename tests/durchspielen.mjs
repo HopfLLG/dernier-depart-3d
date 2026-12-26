@@ -24,10 +24,12 @@ await ablauf(async () => {
   for (const [weg, schritte] of Object.entries(wege)) {
     await laden('?probe', (w) => w.knoepfe.ohne || w.knoepfe.neu)
     if (erst && process.env.STIMMEN) { await datei(process.env.STIMMEN); await bis('Stimmen', (w) => w.meldung?.includes('Stimmen sind')) }
+    if (erst && process.env.VORSPANN) { await datei(process.env.VORSPANN); await bis('Vorspann', (w) => w.meldung?.includes('Vorspann ist')) }
     if (erst) { await datei(process.env.PAKET); await bis('Titel', (w) => w.knoepfe.neu); await bild('titel') }
     await knopf('neu'); await pause(300)
     if (!erst) await knopf('ja_neu')
     erst = false
+    if (process.env.VORSPANN) { await bis('Vorspann', (w) => w.vorspann && !w.vorspann.beschaeftigt); await knopf('passer'); for (const z of process.env.PASSER) await knopf('p_' + z) }
     await bis('Hilfe', (w) => w.im_spiel && w.knoepfe.karte_zu); await knopf('karte_zu'); await pause(200)
     // auf dem zweiten Weg mit deutscher Hilfe: Die Fenster sind dann am groessten
     if (weg !== Object.keys(wege)[0]) await knopf('deutsch')
@@ -49,6 +51,7 @@ await ablauf(async () => {
       if (w.code !== s.code || (w.knoten ?? null) !== s.knoten) { falsch++; console.log(`        Schritt ${i}: ${w.code} statt ${s.code}, ${w.knoten} statt ${s.knoten}`) }
     }
     await lesen(); await pause(200); await bild(`${weg}-ende`)
+    if (process.env.VORSPANN) pruefe('Am Ende geht es zum Zug', !!(await p()).knoepfe.wahl_zug)
     pruefe(`Weg ${weg}: ${schritte.length} Handlungen bis zum Ende, jeder Spielstand stimmt`, falsch === 0)
   }
   pruefe('Kein Dialog ragt oben heraus', zuHoch.size === 0, [...zuHoch].join(' '))
