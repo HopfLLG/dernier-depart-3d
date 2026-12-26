@@ -31,6 +31,9 @@ for n in sorted(os.listdir(os.path.join(WURZEL, "godot", "skripte"))):
 godot("--export-release", "Web", os.path.join(WEB, "index.html"))
 godot("--export-pack", "Kapitel2", os.path.join(WEB, "kapitel2.pck"))
 
+os.environ["ZIEL"] = os.path.join(WEB, "LIZENZEN.txt")
+godot("-s", os.path.join(WURZEL, "werkzeuge", "lizenzen.gd"))
+
 konfig = json.load(open(os.path.join(WURZEL, "konfig.json")))
 # konfig.json ist oeffentlich lesbar: nur eine echte Adresse mit dem oeffentlichen Schluessel darf hinein
 url, schluessel = str(konfig.get("supabase_url", "")), str(konfig.get("supabase_key", ""))
@@ -44,7 +47,7 @@ json.dump(konfig, open(os.path.join(WEB, "konfig.json"), "w"))
 open(os.path.join(WEB, ".nojekyll"), "w").close()
 
 # Vorrat fuer den Start ohne Netz
-vorrat = [n for n in sorted(os.listdir(WEB)) if n not in (".nojekyll", "kapitel2.pck")]
+vorrat = [n for n in sorted(os.listdir(WEB)) if n not in (".nojekyll", "kapitel2.pck", "LIZENZEN.txt")]
 fassung = hashlib.sha256(b"".join(open(os.path.join(WEB, n), "rb").read() for n in vorrat)).hexdigest()[:16]
 sw = open(os.path.join(WURZEL, "werkzeuge", "ohnenetz.js")).read().replace("%FASSUNG%", fassung).replace("%DATEIEN%", json.dumps(["./"] + vorrat))
 open(os.path.join(WEB, "ohnenetz.js"), "w").write(sw)
