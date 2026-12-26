@@ -3,6 +3,7 @@
 Braucht Pillow. Vorher: blender -b -P blender/flaechen.py"""
 import json, math, os, random
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
+from pastell import bild as pastellbild
 W = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROH, ZIEL = os.path.join(W, "bau", "flaechen"), os.path.join(W, "godot", "flaechen")
 os.makedirs(ZIEL, exist_ok=True)
@@ -298,6 +299,9 @@ def staffelei():
 BILDER = {"gemaelde": gemaelde, "plakat": plakat, "plakat2": plakat2, "plan": plan, "ecrans": ecrans, "brett": brett, "tafel": tafel, "ordner": ordner, "regen": regen, "karte": karte, "staffelei": staffelei}
 GLANZ = {"ecrans": 0.9, "regen": 0.9, "plakat": 0.35, "plakat2": 0.35, "gemaelde": 0.3}
 FLAECHEN = ["putz", "fliesen", "lino", "holz", "parkett", "bretter", "beton", "ziegel", "metall", "stahl", "karton", "stoff", "teppich", "decke", "lamellen", "marmor", "kork", "laub", "glatt"]
+# Wie stark ein Bild ins Pastell geht. Graue Flaechen tragen keine eigene Farbe, sie faerbt die Eckenfarbe.
+PASTELL = {"parkett": 0.75, "bretter": 0.6, "karton": 0.5, "marmor": 1.0, "kork": 0.6, "laub": 0.8, "gemaelde": 0.55, "staffelei": 0.55, "plakat": 0.8, "plakat2": 0.8, "plan": 0.7,
+           "ecrans": 0.35, "brett": 0.7, "tafel": 0.45, "ordner": 1, "regen": 0.5, "karte": 0.8}
 mittel = {}
 for n, name in enumerate(FLAECHEN + list(BILDER)):
     if name in BILDER:
@@ -305,6 +309,7 @@ for n, name in enumerate(FLAECHEN + list(BILDER)):
         i.putalpha(int(255 * GLANZ.get(name, 0.15)))
     else:
         i = Image.open(os.path.join(ROH, name + ".png"))
+    if name in PASTELL: i = pastellbild(i, PASTELL[name])
     i.save(os.path.join(ZIEL, "%02d_%s.webp" % (n, name)), quality=86, alpha_quality=70, method=6)
     mittel[name] = [n] + [round(sum(((v / 255) ** 2.2) * a for v, a in enumerate(k.histogram())) / (512 * 512), 4) for k in i.convert("RGB").split()]
 json.dump(mittel, open(os.path.join(W, "blender", "flaechen.json"), "w"), indent=0)

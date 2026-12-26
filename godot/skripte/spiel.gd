@@ -8,7 +8,9 @@ const Spieler := preload("res://skripte/spieler.gd")
 const Pakete := preload("res://skripte/pakete.gd")
 const Fenster := preload("res://skripte/fenster.gd")
 const Speicher := preload("res://skripte/speicher.gd")
+const Klang := preload("res://skripte/klang.gd")
 const PAKET := "drehbuch"
+const STIMMEN := "stimmen"
 const NAH := 1.9
 const SUCHZEIT := 75.0  ## Bei Suchaufgaben erscheint die Raute erst nach einer Weile
 
@@ -23,7 +25,7 @@ var f := {}            ## offener Dialog: knoten, zeilen, i, ton, bis (so viele 
 var gehalten := ""
 var demo := false
 var im_spiel := false
-var regler := {"de": false, "ruhig": false, "ton": true}
+var regler := {"de": false, "ruhig": false, "ton": true, "stimmen": true, "musik": true}
 var _dateien := {}
 var _dann: Callable
 var _karte := false
@@ -41,12 +43,20 @@ var _probe := false
 var _uhr := 0.0
 var _raum := ""
 var _datei_ruf: JavaScriptObject
+var klang: Node
+var _gesagt := ""
+var _signalpause := 0.0  ## kurz nach einem Signal wartet die Stimme
+var _ladetext := ""
+var _tuerstand := []
+var _nur_stimmen := false
 
 
 func _ready() -> void:
 	get_viewport().scaling_3d_scale = 0.75
 	regler.merge(Speicher.lesen("regler"), true)
-	AudioServer.set_bus_mute(0, not regler.ton)
+	klang = Klang.new()
+	add_child(klang)
+	klang.stellen(regler)
 	add_child(_ton)
 	_ton.finished.connect(func() -> void: _ton_aus())
 	for n in 2:
@@ -70,7 +80,7 @@ func _ready() -> void:
 	ui.menue_auf.connect(func() -> void:
 		if f.is_empty():
 			_karte = true
-			ui.menue(regler.ruhig, regler.ton))
+			ui.menue(regler))
 	ui.gegenstand.connect(func(o: String) -> void:
 		gehalten = "" if gehalten == o else o
 		_zeigen())
@@ -83,6 +93,18 @@ func _ready() -> void:
 			_spielen(kern.neu()))
 	ui.stand_code.connect(_stand_code)
 	ui.schalter.connect(_schalter)
+	ui.geklickt.connect(func() -> void: klang.signal_("klick"))
+	ui.noch_einmal.connect(func() -> void:
+		_ton_aus()
+		_gesagt = ""
+		_zeigen())
+	ui.stimmen_holen.connect(func() -> void:
+		_nur_stimmen = true
+		ui.code_feld("Tapez le code de la classe. Bitte den Klassencode eintippen."))
+	pakete.fortschritt.connect(func(a: float) -> void:
+		if _ladetext != "":
+			_ladetext = "Voix : %d %%" % roundi(a * 100)
+			ui.ladestand(_ladetext))
 	ui.code_eingegeben.connect(_klassencode)
 	ui.ohne_code.connect(func() -> void:
 		demo = true
@@ -113,6 +135,34 @@ func _klassencode(code: String) -> void:
 		ui.code_meldung(x, false)
 	else:
 		_paket()
+		_stimmen_laden(code)
+
+
+## Nach dem Drehbuch im Hintergrund. Fehlt das Paket auf dem Server, bleibt das Spiel stumm, aber spielbar.
+func _stimmen_laden(code: String) -> String:
+	if pakete.paket_da(STIMMEN) or _ladetext != "":
+		return ""
+	_ladetext = "Voix : 0 %"
+	if not im_spiel:
+		_titel()
+	var x: String = await pakete.mit_code(STIMMEN, code)
+	_ladetext = ""
+	if x == "":
+		klang.stimmen_oeffnen("user://%s.zip" % STIMMEN)
+	else:
+		push_warning("Stimmen: " + x)
+	if not im_spiel and _karte and ui.knoepfe.has("neu"):
+		_titel()
+	elif im_spiel and not f.is_empty():
+		_gesagt = ""
+		_zeigen()
+	return x
+
+
+func _stimmenstand() -> String:
+	if demo or klang.stimmen != null:
+		return ""
+	return _ladetext if _ladetext != "" else "holen" if pakete.server_da() else ""
 
 
 ## Safari oeffnet die Dateiauswahl nur bei einem Tipp auf ein echtes Seitenelement.
@@ -128,7 +178,7 @@ func _dateiknopf(an: bool) -> void:
 	JavaScriptBridge.eval("""(() => {
 		document.getElementById('paketwahl')?.remove()
 		const l = document.createElement('label'); l.id = 'paketwahl'; l.textContent = 'Paketdatei öffnen'
-		l.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:12px 22px;border-radius:12px;border:2px solid #e3a65973;background:#1f140f;color:#f5e6c9;font:18px system-ui;cursor:pointer;z-index:5'
+		l.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:12px 22px;border-radius:12px;border:2px solid #a3bddb;background:#fdf8f1;color:#383040;font:18px system-ui;cursor:pointer;z-index:5'
 		const i = document.createElement('input'); i.type = 'file'; i.accept = '.zip,application/zip'; i.style.display = 'none'
 		i.onchange = () => { const r = new FileReader(); r.onload = () => window.__paket(r.result.slice(r.result.indexOf(',') + 1)); if (i.files[0]) r.readAsDataURL(i.files[0]) }
 		l.append(i); document.body.append(l)
@@ -136,6 +186,11 @@ func _dateiknopf(an: bool) -> void:
 
 
 func _aus_datei(daten: PackedByteArray) -> void:
+	if pakete.aus_datei(STIMMEN, daten, "lippen.json") == "":
+		klang.stimmen_oeffnen("user://%s.zip" % STIMMEN)
+		ui.code_abfrage(pakete.server_da(), "Demofassung ansehen")
+		ui._meldung.text = "Die Stimmen sind geladen. Jetzt noch drehbuch.zip öffnen."
+		return
 	var x: String = pakete.aus_datei(PAKET, daten, "drehbuch.json")
 	if x != "":
 		ui.code_abfrage(pakete.server_da(), "Demofassung ansehen")
@@ -147,6 +202,8 @@ func _aus_datei(daten: PackedByteArray) -> void:
 func _paket() -> void:
 	demo = false
 	_dateien = pakete.lesen(PAKET)
+	if klang.stimmen == null and pakete.paket_da(STIMMEN):
+		klang.stimmen_oeffnen("user://%s.zip" % STIMMEN)
 	_laden(_dateien.get("drehbuch.json", PackedByteArray()), _dateien)
 
 
@@ -217,10 +274,12 @@ func _gespeichert() -> Variant:
 
 
 func _titel(hinweis := "") -> void:
+	_nur_stimmen = false
 	im_spiel = false
 	_karte = true
 	spieler.gesperrt = true
-	ui.start(kern.d.titel, _gespeichert() != null, hinweis)
+	klang.schweig()
+	ui.start(kern.d.titel, _gespeichert() != null, hinweis, _stimmenstand())
 
 
 func _spielen(stand: Dictionary) -> void:
@@ -248,10 +307,18 @@ func _stand_code(text: String) -> void:
 		# Acht Ziffern sind der Klassencode: hier getippt, holt er das Drehbuch neu
 		ui.eingabe_leeren()
 		ui.code_feld("Code wird geprüft …")
+		if _nur_stimmen:
+			_nur_stimmen = false
+			var y: String = await _stimmen_laden(text)
+			if y != "":
+				_nur_stimmen = true
+				ui.code_feld(y)
+			return
 		var x: String = await pakete.mit_code(PAKET, text)
 		if x == "":
 			demo = false
 			_paket()
+			_stimmen_laden(text)
 		else:
 			ui.code_feld(x)
 	elif s == null:
@@ -279,14 +346,14 @@ func _schalter(n: String) -> void:
 		_:
 			regler[n] = not regler[n]
 			_regler_neu()
-			ui.menue(regler.ruhig, regler.ton)
+			ui.menue(regler)
 
 
 func _regler_neu() -> void:
 	Speicher.schreiben("regler", regler)
 	ui.de = regler.de
 	spieler.sanft = regler.ruhig
-	AudioServer.set_bus_mute(0, not regler.ton)
+	klang.stellen(regler)
 	if not im_spiel:
 		_titel()
 	else:
@@ -298,6 +365,9 @@ func _regler_neu() -> void:
 func _aendern(neu: Dictionary) -> void:
 	if neu.notes.size() > e.notes.size():
 		_neue_notiz = true
+		_signal("notiz")
+	elif kern.taschen(neu).size() > kern.taschen(e).size():
+		_signal("nehmen")
 	if kern.kapitel(neu) > kern.kapitel(e):
 		_beginn = Time.get_ticks_msec()
 		_hilfen = 0
@@ -312,6 +382,9 @@ func _welt_neu() -> void:
 	var sichtbar: Array = kern.d.punkte.keys().filter(func(n: String) -> bool: return kern.sichtbar(e, n))
 	var offen: Array = kern.d.tueren.keys().filter(func(n: String) -> bool: return kern.offen(e, n))
 	welt.auffrischen(sichtbar, offen)
+	if im_spiel and not _tuerstand.is_empty() and offen.size() > _tuerstand.size():
+		klang.signal_("tuer")
+	_tuerstand = offen
 	gitter.bauen(offen, sichtbar)
 	var z: Dictionary = kern.ziel(e)
 	var schluessel := "%s|%s" % [z.point, z.get("cherche", false)]
@@ -449,6 +522,9 @@ func _waehlen(id: String) -> void:
 		return
 	if ton == "aide":
 		_hilfen += 1
+		_signal("hilfe")
+	elif ton == "ok":
+		_signal("richtig")
 	var r: Dictionary = kern.waehlen(e, f.knoten, id)
 	_aendern(r.e)
 	_oeffnen(r.knoten, r.antwort + (kern.zeilen(e, r.knoten) if r.knoten != null else []), r.antwort.size(), ton)
@@ -483,18 +559,26 @@ func _toene(liste: Array) -> Dictionary:
 	return aus
 
 
+func _signal(n: String) -> void:
+	klang.signal_(n)
+	_signalpause = 0.5
+
+
 func _ton_an(stueck: String) -> void:
 	if _tonstueck == stueck:
 		_ton_aus()
 		return
 	_ton.stream = AudioStreamMP3.load_from_buffer(_dateien["ton/%s.mp3" % stueck])
 	_ton.play()
+	klang.schweig()
+	klang.leiser(true)
 	_tonstueck = stueck
 	ui.ton_laeuft(stueck)
 
 
 func _ton_aus() -> void:
 	_ton.stop()
+	klang.leiser(false)
 	_tonstueck = ""
 	ui.ton_laeuft("")
 
@@ -510,6 +594,10 @@ func _zeigen() -> void:
 	if f.is_empty():
 		ui.dialog({})
 		welt.spricht("")
+		if spieler.ziel_neigung != null:
+			spieler.ziel_neigung = Spieler.NIVEAU
+		klang.schweig()
+		_gesagt = ""
 		ui.taschen(kern.taschen(e), kern.d.gegenstaende, gehalten)
 		return
 	var l: Dictionary = f.zeilen[f.i] if f.zeilen.size() else {"qui": "consigne", "fr": "", "de": ""}
@@ -538,9 +626,29 @@ func _zeigen() -> void:
 				x.bilanz = "%d min · %d aide%s" % [min_, _hilfen, "" if _hilfen == 1 else "s"]
 			if n.get("ui", "") == "fin":
 				x.schliessbar = true
+	x.stimme = klang.hat_stimme(l.qui, l.fr) and regler.stimmen and regler.ton
 	ui.dialog(x)
 	ui.ton_laeuft(_tonstueck)
-	welt.spricht(l.qui)
+	# Nur ein neuer Satz wird gesprochen, nicht jede Aenderung der Oberflaeche
+	var satz := "%s|%d|%d|%s" % [f.knoten, f.saat, f.i, l.fr]
+	if satz != _gesagt:
+		_gesagt = satz
+		klang.schweig()
+		if _tonstueck == "":
+			klang.sprich(l.qui, l.fr, _signalpause)
+		_signalpause = 0.0
+		welt.spricht(l.qui, 0.6 + 0.055 * str(l.fr).length())
+		var wo: Vector2 = welt.sprecher(spieler.ort)
+		if wo != Vector2.INF and spieler.pfad.is_empty() and not (f.knoten != null and kern.d.noeuds[f.knoten].has("blick")):
+			spieler.schaue(wo)
+	_blick_heben.call_deferred()
+
+
+## Erst wenn das Fenster seine Groesse kennt
+func _blick_heben() -> void:
+	await get_tree().process_frame
+	if im_spiel and not f.is_empty() and ui._dialog.visible:
+		spieler.ueber_fenster(ui._dialog.global_position.y / ui.wurzel.size.y)
 
 
 func _process(dt: float) -> void:
@@ -550,6 +658,12 @@ func _process(dt: float) -> void:
 			_uhr = 0
 			_melden()
 		return
+	if im_spiel:
+		klang.raum(welt.raum_bei(spieler.ort).lieu)
+		if klang.spricht():
+			welt.mund(klang.mund())
+		elif not f.is_empty() and klang.stimmen != null:
+			welt.mund(-1.0)
 	if _kreis.visible:
 		var p := 1.0 + 0.08 * sin(Time.get_ticks_msec() * 0.006)
 		_kreis.scale = Vector3(p, 0.15, p)
@@ -607,7 +721,7 @@ func _melden() -> void:
 		"geht": not spieler.pfad.is_empty(), "stellen": stellen, "im_spiel": im_spiel, "karte": _karte, "e": e, "ziel": kern.ziel(e).point, "raute": welt._raute.visible,
 		"knoten": f.get("knoten"), "zeile": f.zeilen[f.i].fr if not f.is_empty() and f.zeilen.size() else "", "offen": not f.is_empty(),
 		"unterkante": ui._dialog.get_global_rect().end.y if ui._dialog.visible else 0.0, "oberkante": ui._dialog.global_position.y if ui._dialog.visible else 0.0,
-		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo}), true)
+		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "stimme": klang.spricht(), "mund": klang.mund(), "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo}), true)
 
 
 func _knopforte() -> Dictionary:

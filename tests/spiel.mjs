@@ -15,6 +15,7 @@ await ablauf(async () => {
   for (const z of CODE) await knopf('taste_' + z)
   await knopf('taste_OK'); await bis('Titel', (w) => w.knoepfe.neu)
   pruefe('Richtiger Code lädt das Drehbuch', server_.geholt.includes('/geheim.zip'))
+  await bis('Stimmen', () => server_.pakete.includes('stimmen')); pruefe('Stimmen kommen nach dem Drehbuch', server_.pakete.join() === 'drehbuch,stimmen')
   pruefe('Dateiknopf ist weg', await js(`!document.querySelector('#paketwahl')`))
   await knopf('neu'); await bis('Hilfe', (w) => w.im_spiel && w.knoepfe.karte_zu); await bild('s2-hilfe'); await knopf('karte_zu')
   let w = await bis('Welt', (w) => !w.karte); await pause(500); await bild('s3-flur')
@@ -27,6 +28,8 @@ await ablauf(async () => {
   w = await p(); await finger(...w.stellen.temoin_1)
   w = await bis('Gespräch', (w) => w.offen)
   pruefe('Gespräch beginnt', w.knoten === 'gruss')
+  w = await bis('Stimme', (w) => w.stimme && w.mund > 0.3); pruefe('Der Satz wird gesprochen, der Mund geht mit', true)
+  await bis('Satzende', (w) => !w.stimme, 9000); await knopf('noch_einmal'); await bis('Wiederholung', (w) => w.stimme); pruefe('Réécouter spricht den Satz noch einmal', true)
   const u = await p()
   // das orange Wort in der Zeile suchen
   let wort = ''

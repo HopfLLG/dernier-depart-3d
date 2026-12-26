@@ -28,7 +28,8 @@ void fragment() {
 	float seite = clamp(dot(NORMAL, normalize(vec3(-0.65, 0.35, 0.68))) * 0.6 + 0.4, 0.0, 1.0);
 	vec3 form = mix(vec3(0.46, 0.44, 0.46), vec3(1.02), oben * 0.45 + seite * 0.55);
 	form = mix(form, sqrt(form) * vec3(1.0, 0.95, 0.92), haut * 0.6);
-	c *= form;
+	c *= form * (1.0 + 0.22 * stoff);
+	c = mix(c, vec3(dot(c, vec3(0.30, 0.59, 0.11))), 0.22 * stoff);
 	ALBEDO = c;
 	ROUGHNESS = mix(mix(mix(0.35, 0.9, stoff), 0.55, haar), 0.6, haut);
 	SPECULAR = mix(0.4, 0.15, stoff);
@@ -41,7 +42,9 @@ static var _stoff: ShaderMaterial
 
 var runde := PackedVector2Array()
 var tempo := 0.95
-var spricht := false
+var spricht := false  ## ist im Gespraech dran
+var rede := 0.0       ## ohne Aufnahme: so lange bewegt sich der Mund noch
+var mund := -1.0      ## Mundoeffnung aus der Aufnahme, -1 = keine
 var person := ""
 var ruhe = null       ## Blickrichtung im Stehen
 var _naechster := 0
@@ -150,6 +153,10 @@ func _gehen(dt: float, kamera: Camera3D) -> void:
 	if spricht:
 		var k := kamera.global_position - global_position
 		rotation.y = lerp_angle(rotation.y, atan2(k.x, k.z), minf(1, dt * 5))
+		rede -= dt
+		if mund < 0 and rede <= 0:
+			bewegung(_still)
+			return
 		_rede_zeit -= dt
 		if _rede_zeit <= 0:
 			_rede_zeit = randf_range(3.0, 5.0)
@@ -210,7 +217,9 @@ func _gesicht(dt: float, kamera: Camera3D) -> void:
 	var zu := maxf(0, 1 - absf(_blinzeln - 0.08) / 0.08)
 	_drehen("lid", rest.y * 0.5 + zu * 1.05, 0, true)
 	# Mund und Brauen
-	var auf := maxf(0, sin(_zeit * 13.0) * 0.55 + sin(_zeit * 8.1 + 1) * 0.5) * (0.6 + 0.4 * sin(_zeit * 1.9)) if spricht else 0.0
+	var auf := maxf(0, sin(_zeit * 13.0) * 0.55 + sin(_zeit * 8.1 + 1) * 0.5) * (0.6 + 0.4 * sin(_zeit * 1.9)) if spricht and rede > 0 else 0.0
+	if mund >= 0:
+		auf = mund
 	_mund = lerpf(_mund, auf, minf(1, dt * 18))
 	_heben("kiefer", -0.0125 * _mund)
 	_heben("brauen", 0.004 * maxf(0, sin(_zeit * 1.7)) if spricht else 0.0)

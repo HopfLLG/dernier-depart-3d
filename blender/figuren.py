@@ -3,6 +3,8 @@ Aufruf: blender -b -P blender/figuren.py [-- bild]   schreibt godot/modelle/figu
 Blender: Blick nach -y, z oben. Eckfarbe: Wurzel der linearen Farbe, Alpha 1 Haut, 0.6 Stoff, 0.3 Haar, 0.1 glatt."""
 import bpy, math, os, random, sys
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pastell import hexfarbe
 from mathutils import Euler, Vector
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -12,11 +14,15 @@ KR = np.array([0.108, 0.120, 0.142])  # Kopfhalbachsen
 AUGE = np.array([0.041, -0.090, 1.617])
 
 
-def lin(h):
+NATUR = {"#1a0f0c", "#120b0a", "#2a0a0a", "#efe9df"}  # Wimpern, Mund, Haut, Haar, Augen und Lippen behalten ihre Farbe, Kleidung geht ins Pastell
+
+
+def lin(h, roh=False):
     if not isinstance(h, str): return np.array(h, float)
+    if not roh and h not in NATUR: h = hexfarbe(h, 0.85)
     v = np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
     return np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
-def mix(a, b, t): return lin(a) * (1 - t) + lin(b) * t
+def mix(a, b, t): return lin(a, True) * (1 - t) + lin(b, True) * t
 def glatt(a, b, x):
     t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def g2(x, z, x0, z0, sx, sz): return np.exp(-((x - x0) / sx) ** 2 - ((z - z0) / sz) ** 2)
@@ -395,6 +401,7 @@ def person(k):
     return f
 
 def grund(**f):
+    NATUR.update(f[k] for k in ("haut", "haar", "iris", "lippe", "brauenfarbe") if k in f); NATUR.update(x for k in ("bart", "schnurrbart") for x in (f.get(k) if isinstance(f.get(k), tuple) else [f.get(k)]) if isinstance(x, str))
     m = Netz(); F = kopf(m, f); haare(m, f, F); R, d = koerper(m, f); return m, R, d
 
 @person("a")  # Ermittlerin: dunkelblauer Mantel, orangefarbener Schal, hoher Dutt

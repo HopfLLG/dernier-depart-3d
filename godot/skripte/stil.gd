@@ -3,10 +3,15 @@ extends CanvasLayer
 
 signal code_eingegeben(code: String)
 signal ohne_code
+signal geklickt
 
-const DUNKEL := Color(0.12, 0.08, 0.06, 0.92)
-const PAPIER := Color(0.96, 0.90, 0.79)
-const GOLD := Color(0.89, 0.65, 0.35)
+const FLAECHE := Color(0.992, 0.972, 0.945, 0.95)
+const SCHRIFT := Color(0.22, 0.19, 0.25)
+const AKZENT := Color(0.60, 0.27, 0.27)
+const LINIE := Color(0.86, 0.71, 0.70)
+const TASTE := Color(0.885, 0.925, 0.970)
+const TASTE_LINIE := Color(0.64, 0.74, 0.86)
+const MARKIERT := Color(1.0, 0.89, 0.66)
 const LAENGE := 8
 
 var wurzel: Control
@@ -47,15 +52,15 @@ func _thema() -> Theme:
 	schrift.base_font = ThemeDB.fallback_font
 	schrift.fallbacks = [load("res://schrift/leer.ttf")]
 	t.default_font = schrift
-	t.set_color("font_color", "Label", PAPIER)
-	t.set_stylebox("panel", "PanelContainer", _kasten(DUNKEL))
+	t.set_color("font_color", "Label", SCHRIFT)
+	t.set_stylebox("panel", "PanelContainer", _kasten(FLAECHE, 16, 18, LINIE))
 	for f in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
-		t.set_color(f, "Button", PAPIER)
-	t.set_color("font_disabled_color", "Button", Color(PAPIER, 0.4))
-	t.set_stylebox("normal", "Button", _kasten(DUNKEL, 12, 12, Color(GOLD, 0.45)))
-	t.set_stylebox("hover", "Button", _kasten(Color(0.24, 0.16, 0.10, 0.95), 12, 12, GOLD))
-	t.set_stylebox("pressed", "Button", _kasten(Color(0.42, 0.27, 0.14, 0.97), 12, 12, GOLD))
-	t.set_stylebox("disabled", "Button", _kasten(Color(DUNKEL, 0.6), 12, 12, Color(GOLD, 0.15)))
+		t.set_color(f, "Button", SCHRIFT)
+	t.set_color("font_disabled_color", "Button", Color(SCHRIFT, 0.55))
+	t.set_stylebox("normal", "Button", _kasten(TASTE, 12, 12, TASTE_LINIE))
+	t.set_stylebox("hover", "Button", _kasten(Color(0.93, 0.955, 0.985), 12, 12, Color(0.48, 0.61, 0.78)))
+	t.set_stylebox("pressed", "Button", _kasten(Color(0.965, 0.855, 0.850), 12, 12, Color(0.80, 0.56, 0.56)))
+	t.set_stylebox("disabled", "Button", _kasten(Color(0.93, 0.92, 0.92), 12, 12, Color(0.84, 0.83, 0.84)))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	return t
 
@@ -65,6 +70,7 @@ func _knopf(wo: Node, name_: String, text: String, tut: Callable, breite := 0) -
 	b.text = text
 	b.custom_minimum_size = Vector2(breite, 48)
 	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func() -> void: geklickt.emit())
 	b.pressed.connect(tut)
 	wo.add_child(b)
 	knoepfe[name_] = b
@@ -81,21 +87,21 @@ func karte_weg() -> void:
 func karte(titel: String, breite := 460) -> VBoxContainer:
 	karte_weg()
 	_karte = ColorRect.new()
-	_karte.color = Color(0.05, 0.03, 0.02, 0.45)
+	_karte.color = Color(0.36, 0.34, 0.45, 0.38)
 	_karte.set_anchors_preset(Control.PRESET_FULL_RECT)
 	wurzel.add_child(_karte)
 	var mitte := CenterContainer.new()
 	mitte.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_karte.add_child(mitte)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _kasten(DUNKEL, 20, 34, Color(GOLD, 0.35)))
+	p.add_theme_stylebox_override("panel", _kasten(FLAECHE, 20, 34, LINIE))
 	p.custom_minimum_size.x = breite
 	mitte.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	p.add_child(v)
 	var t := _text(v, titel, 32)
-	t.add_theme_color_override("font_color", GOLD)
+	t.add_theme_color_override("font_color", AKZENT)
 	return v
 
 

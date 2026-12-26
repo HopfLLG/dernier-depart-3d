@@ -55,7 +55,7 @@ def png(name, rgb, glanz):
 
 # Putz: Rollenstruktur und leichte Wolken
 h = rausch(1, 0.7) * 0.6 + rausch(2, 1.2) * 0.4
-png("putz", grau((0.86 + (rausch(3, 2.2) - 0.5) * 0.16) * relief(h, 0.55)), 0.12)
+png("putz", grau((0.86 + (rausch(3, 2.2) - 0.5) * 0.06) * relief(h, 0.24)), 0.12)
 
 # Metrofliesen, Kachel 1,2 m: 4 x 8 Stueck im Verband
 rei = np.floor(Y / 64); u = (X / 128 + (rei % 2) * 0.5) % 4; v = (Y / 64) % 1
@@ -99,7 +99,7 @@ png("bretter", misch((0.70, 0.57, 0.42), (0.95, 0.85, 0.69), np.clip(mm * 0.7 + 
 
 # Beton mit Flecken, Rissen und Dehnfugen (Kachel 4 m)
 w = rausch(30, 1.9); fl = rausch(31, 1.1); riss = np.abs(rausch(32, 1.7) - 0.5)
-b = 0.72 + (w - 0.5) * 0.30 + (fl - 0.5) * 0.16
+b = 0.72 + (w - 0.5) * 0.17 + (fl - 0.5) * 0.10
 b *= np.where(riss < 0.0035, 0.72, 1) * relief(rausch(33, 0.6), 0.25)
 fu = np.minimum(kante(X / N, 0.006), kante(Y / N, 0.006))
 png("beton", misch(grau(b) * np.array([1, 0.985, 0.96]), grau(b * 0.55), 1 - fu), 0.25 + np.clip(w - 0.45, 0, 1) * 1.2)

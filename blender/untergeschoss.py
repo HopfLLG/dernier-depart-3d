@@ -397,7 +397,7 @@ def stuhl_rund(r, x, z):
 def surveillance():
     r = Raum("surveillance", 10, 17, 2, 9, 3.0, T)
     boden(r, "teppich", "#4a6690", ("lino", "#22304a"), 0.25)
-    r.waende([(0, 1.0, "holz", "#4b6a94"), (1.0, 3.0, "putz", "#7fa3cf")], sockel="#1d2b45", leiste=(0.97, "holz", "#d08a45"))
+    r.waende([(0, 1.0, "holz", "#4b6a94"), (1.0, 3.0, "putz", "#a9c6e6")], sockel="#1d2b45", leiste=(0.97, "holz", "#d08a45"))
     decke(r, "decke", "#c8d4e4"); r.tueren_bauen("#8a5630", "#b5713c", "#c98549")
     # Pult mit Bildschirmwand
     r.k(11.5, 15.5, 0.74, 0.80, 8.0, 8.9, "holz", "#c98549", 0.012); r.k(11.55, 15.45, 0, 0.74, 8.55, 8.9, "metall", "#3a4658")
@@ -487,7 +487,7 @@ def nord():
 def transport():
     r = Raum("transport", 24, 32, 2, 9, 3.0, T)
     boden(r, "parkett", "#f0dcc4", ("holz", "#7a4a2a"), 0.25)
-    r.waende([(0, 1.0, "holz", "#c9794a"), (1.0, 3.0, "putz", "#f3d9a4")], sockel="#5a3220", leiste=(0.97, "holz", "#7a4a2a"))
+    r.waende([(0, 1.0, "holz", "#e2ab84"), (1.0, 3.0, "putz", "#f3d9a4")], sockel="#5a3220", leiste=(0.97, "holz", "#7a4a2a"))
     decke(r, "decke", "#fbf4e6"); r.tueren_bauen("#8a5630", "#b5713c", "#c98549")
     teppich(r, 26.2, 30.2, 3.6, 6.7, "#3f7f86", "#e3b448")
     # Schreibtisch 26 bis 30,5 / 7 bis 8

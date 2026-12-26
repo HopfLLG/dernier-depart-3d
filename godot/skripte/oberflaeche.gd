@@ -61,7 +61,7 @@ func _ready() -> void:
 	_hinweis.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 34)
 	_hinweis.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hinweis.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_hinweis.add_theme_stylebox_override("normal", _kasten(DUNKEL, 12, 16))
+	_hinweis.add_theme_stylebox_override("normal", _kasten(FLAECHE, 12, 16))
 	_hinweis.visible = false
 	wurzel.add_child(_hinweis)
 
@@ -112,7 +112,7 @@ func titel(weiter: bool, abbruch := "") -> void:
 	var v := karte("Technikprobe", 540)
 	_text(v, "Boden antippen: gehen. Wischen: umsehen.\nFigur oder Tür antippen: ausprobieren.")
 	if abbruch != "":
-		_text(v, abbruch, 18).add_theme_color_override("font_color", Color(1, 0.62, 0.45))
+		_text(v, abbruch, 18).add_theme_color_override("font_color", Color(0.68, 0.29, 0.08))
 	_knopf(v, "start", "Weiterspielen" if weiter else "Starten", func() -> void: gestartet.emit())
 	if weiter:
 		_knopf(v, "neu", "Neu beginnen", func() -> void: neu_gewaehlt.emit())

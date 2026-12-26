@@ -20,6 +20,7 @@ var neigung := NIVEAU
 var sanft := false
 var gesperrt := true
 var ziel_drehung = null
+var ziel_neigung = null  ## im Gespraech: rueckt das Gesicht ueber das Dialogfenster
 var _druck := Vector2.INF
 var _letzte := Vector2.ZERO
 var _druck_zeit := 0
@@ -71,6 +72,7 @@ func _ziehen(stelle: Vector2, finger: bool) -> void:
 		var k := (0.0022 if sanft else 0.0032) if finger else (0.0028 if sanft else 0.0045)
 		var d := stelle - _letzte
 		drehung += d.x * k
+		ziel_neigung = null
 		neigung = clampf(neigung + d.y * k * (0.4 if finger else 0.8), NEIGUNG_MIN, NEIGUNG_MAX)
 		ziel_drehung = null
 	_letzte = stelle
@@ -85,6 +87,11 @@ func gehe(nach: Vector2) -> bool:
 func schaue(nach: Vector2) -> void:
 	var d := nach - ort
 	ziel_drehung = atan2(-d.x, -d.y)
+
+
+## Neigung, bei der etwas auf Augenhoehe in der Mitte des freien Bildteils liegt. frei: Anteil des Bildes ueber dem Fenster
+func ueber_fenster(frei: float) -> void:
+	ziel_neigung = -clampf(atan((1.0 - clampf(frei, 0.3, 1.0) * 1.04) * tan(deg_to_rad(fov / 2))), 0.05, 0.40)
 
 
 ## Blickrichtung fuer einen Ort, zu dem man noch unterwegs ist
@@ -118,6 +125,10 @@ func _process(delta: float) -> void:
 		drehung = lerp_angle(drehung, ziel_drehung, minf(1, dt * 4))
 		if absf(angle_difference(drehung, ziel_drehung)) < 0.01:
 			ziel_drehung = null
+	if ziel_neigung != null and pfad.is_empty():
+		neigung = lerpf(neigung, ziel_neigung, minf(1, dt * (2.0 if sanft else 3.0)))
+		if not gesperrt and absf(neigung - ziel_neigung) < 0.005:
+			ziel_neigung = null
 	position = Vector3(ort.x, AUGEN, ort.y)
 	rotation = Vector3(neigung, drehung, 0)
 

@@ -19,20 +19,31 @@ export let fehler = 0
 export const pruefe = (name, ok, info = '') => { if (!ok) fehler++; console.log(ok ? 'ok     ' : 'FEHLER ', name, ok ? '' : info) }
 export const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// winziges ZIP mit einem Satz als Demotext
-function zip(name, inhalt) {
-  const d = Buffer.from(inhalt), k = deflateRawSync(d), n = Buffer.from(name), c = crc32(d)
-  const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(8, 8); l.writeUInt32LE(c, 14); l.writeUInt32LE(k.length, 18); l.writeUInt32LE(d.length, 22); l.writeUInt16LE(n.length, 26)
-  const z = Buffer.alloc(46); z.writeUInt32LE(0x02014b50, 0); z.writeUInt16LE(20, 4); z.writeUInt16LE(20, 6); z.writeUInt16LE(8, 10); z.writeUInt32LE(c, 16); z.writeUInt32LE(k.length, 20); z.writeUInt32LE(d.length, 24); z.writeUInt16LE(n.length, 28)
-  const e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(1, 8); e.writeUInt16LE(1, 10); e.writeUInt32LE(46 + n.length, 12); e.writeUInt32LE(30 + n.length + k.length, 16)
-  return Buffer.concat([l, n, k, z, n, e])
+// winziges ZIP aus {name: Inhalt}
+function zip(dateien) {
+  const vorn = [], hinten = []; let ort = 0
+  for (const [name, inhalt] of Object.entries(dateien)) {
+    const d = Buffer.from(inhalt), k = deflateRawSync(d), n = Buffer.from(name), c = crc32(d)
+    const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(8, 8); l.writeUInt32LE(c, 14); l.writeUInt32LE(k.length, 18); l.writeUInt32LE(d.length, 22); l.writeUInt16LE(n.length, 26)
+    const z = Buffer.alloc(46); z.writeUInt32LE(0x02014b50, 0); z.writeUInt16LE(20, 4); z.writeUInt16LE(20, 6); z.writeUInt16LE(8, 10); z.writeUInt32LE(c, 16); z.writeUInt32LE(k.length, 20); z.writeUInt32LE(d.length, 24); z.writeUInt16LE(n.length, 28); z.writeUInt32LE(ort, 42)
+    vorn.push(l, n, k); hinten.push(z, n); ort += 30 + n.length + k.length
+  }
+  const e = Buffer.alloc(22), h = Buffer.concat(hinten), m = Object.keys(dateien).length
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(m, 8); e.writeUInt16LE(m, 10); e.writeUInt32LE(h.length, 12); e.writeUInt32LE(ort, 16)
+  return Buffer.concat([...vorn, h, e])
 }
+const GODOT_ = join(WEB, '..', '..', 'godot'), DEMO = readFileSync(join(GODOT_, 'demo', 'drehbuch.json'))
+// Stimmenpaket fuer die Demofassung: ein Stueck Musik statt einer Aufnahme, unter der Pruefsumme jedes Satzes
+const schluessel = (q, t) => { let h = 0x811c9dc5; for (const c of `${q}|${t.replace(/\{([^|}]+)\|[^}]+\}/g, '$1')}`) h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0') }
+const saetze = (x) => x && typeof x === 'object' ? [...('qui' in x && 'fr' in x ? [schluessel(x.qui, x.fr)] : []), ...Object.values(x).flatMap(saetze)] : []
+const reden = [...new Set(saetze(JSON.parse(DEMO)))], stueck = readFileSync(join(GODOT_, 'ton', 'musik.mp3')).subarray(0, 21000)
 const PAKETE = {
-  testpaket: zip('texte.json', JSON.stringify({ saetze: ['Demotext aus dem Paket.'] })),
-  drehbuch: zip('drehbuch.json', readFileSync(join(WEB, '..', '..', 'godot', 'demo', 'drehbuch.json'))),
+  testpaket: zip({ 'texte.json': JSON.stringify({ saetze: ['Demotext aus dem Paket.'] }) }),
+  drehbuch: zip({ 'drehbuch.json': DEMO }),
+  stimmen: zip({ 'lippen.json': JSON.stringify(Object.fromEntries(reden.map((k) => [k, '0369'.repeat(18)]))), ...Object.fromEntries(reden.map((k) => [k + '.mp3', stueck])) }),
 }
 let paket
-export const server_ = { an: true, geholt: [] }
+export const server_ = { an: true, geholt: [], pakete: [] }
 let marke = null
 const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png' }
 const server = createServer(async (req, res) => {
@@ -42,7 +53,8 @@ const server = createServer(async (req, res) => {
     let t = ''; for await (const x of req) t += x
     if (!server_.an) return json(503, {})
     const w = JSON.parse(t); if (w.code !== CODE) return json(403, {})
-    paket = PAKETE[w.paket]
+    if (server_.ohne?.includes(w.paket)) return json(404, {})
+    paket = PAKETE[w.paket]; server_.pakete.push(w.paket)
     marke = Math.random().toString(36).slice(2)
     return json(200, { url: `${basis}geheim.zip?token=${marke}`, sha256: createHash('sha256').update(paket).digest('hex') })
   }

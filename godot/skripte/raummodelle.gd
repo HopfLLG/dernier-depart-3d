@@ -8,8 +8,10 @@ vec3 farbe(vec2 uv, vec2 uv2, vec4 ton, float blick, out float glanz) {
 	bool glut = nr > 127;
 	vec4 t = texture(flaechen, vec3(uv, float(nr & 127)));
 	vec3 a = pow(t.rgb, vec3(2.2)) * ton.rgb;
+	a = pow(a, vec3(0.74)) * 0.96 + 0.02;  // Pastell: kein Schwarz, Fugen und Schatten bleiben weich
 	vec3 l = texture(licht, uv2).rgb;
 	l = l * l * 4.0;
+	l = 1.02 * pow(l, vec3(0.62));
 	if (glut) l = vec3(1.7);
 	glanz = t.a;
 	// Streiflicht: glatte Flaechen werden zum flachen Blickwinkel hin heller

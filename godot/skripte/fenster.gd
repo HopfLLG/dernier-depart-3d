@@ -13,10 +13,12 @@ signal neues_spiel
 signal fortsetzen
 signal stand_code(text: String)
 signal schalter(name_: String)
+signal noch_einmal
+signal stimmen_holen
 
-const LEISE := Color(0.80, 0.74, 0.64)
-const GRUEN := Color(0.55, 0.80, 0.50)
-const ORANGE := Color(1.0, 0.68, 0.38)
+const LEISE := Color(0.42, 0.37, 0.44)
+const GRUEN := Color(0.16, 0.42, 0.24)
+const ORANGE := Color(0.68, 0.29, 0.08)
 
 var bilder := {}  ## Dateiname -> Texture2D
 var de := false
@@ -30,6 +32,7 @@ var _wort: PanelContainer
 var _wort_text: Label
 var _wort_zeit := 0.0
 var _eingabe := ""
+var _ladestand: Label
 
 
 func _ready() -> void:
@@ -41,7 +44,7 @@ func _ready() -> void:
 	wurzel.add_child(_kopf)
 	ort = Label.new()
 	ort.position = Vector2(14, 14)
-	ort.add_theme_stylebox_override("normal", _kasten(DUNKEL, 12, 14))
+	ort.add_theme_stylebox_override("normal", _kasten(FLAECHE, 12, 14))
 	_kopf.add_child(ort)
 	var z := HBoxContainer.new()
 	z.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
@@ -55,7 +58,7 @@ func _ready() -> void:
 	ziel.position = Vector2(14, 72)
 	ziel.custom_minimum_size.x = 420
 	ziel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ziel.add_theme_stylebox_override("normal", _kasten(Color(DUNKEL, 0.8), 12, 14))
+	ziel.add_theme_stylebox_override("normal", _kasten(Color(FLAECHE, 0.8), 12, 14))
 	_kopf.add_child(ziel)
 
 	_taschen = VBoxContainer.new()
@@ -72,7 +75,7 @@ func _ready() -> void:
 	wurzel.add_child(_dialog)
 
 	_wort = PanelContainer.new()
-	_wort.add_theme_stylebox_override("panel", _kasten(Color(0.98, 0.93, 0.80), 10, 14, GOLD))
+	_wort.add_theme_stylebox_override("panel", _kasten(Color(1.0, 0.93, 0.74), 10, 14, Color(0.86, 0.68, 0.36)))
 	_wort.visible = false
 	_wort.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wort_text = Label.new()
@@ -118,9 +121,9 @@ func _satz(wo: Node, text: String, groesse := 25) -> RichTextLabel:
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_theme_font_size_override("normal_font_size", groesse)
-	l.add_theme_color_override("default_color", PAPIER)
+	l.add_theme_color_override("default_color", SCHRIFT)
 	var r := RegEx.create_from_string("\\{([^|}]+)\\|([^}]+)\\}")
-	l.text = r.sub(typo(text), "[url=$2][color=#f0c070]$1[/color][/url]", true)
+	l.text = r.sub(typo(text), "[url=$2][color=#a94a0c]$1[/color][/url]", true)
 	l.meta_clicked.connect(func(m: Variant) -> void: wort(str(m)))
 	wo.add_child(l)
 	return l
@@ -135,7 +138,7 @@ func wort(uebersetzung: String) -> void:
 	_wort_zeit = 3.5
 
 
-func _zeile(wo: Node, text: String, groesse := 20, farbe := PAPIER) -> Label:
+func _zeile(wo: Node, text: String, groesse := 20, farbe := SCHRIFT) -> Label:
 	var l := _text(wo, text, groesse)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.add_theme_color_override("font_color", farbe)
@@ -163,8 +166,8 @@ func kopf(raum: String, uhr: String, ziel_text: String, notizen: int, neu: bool)
 	ziel.text = ziel_text
 	ziel.visible = ziel_text != ""
 	knoepfe.carnet.text = "Carnet %d" % notizen
-	knoepfe.carnet.modulate = Color(1.35, 1.15, 0.7) if neu else Color.WHITE
-	knoepfe.deutsch.modulate = Color(1.35, 1.15, 0.7) if de else Color.WHITE
+	markieren(knoepfe.carnet, neu)
+	markieren(knoepfe.deutsch, de)
 
 
 func taschen(liste: Array, namen: Dictionary, gehalten: String) -> void:
@@ -173,7 +176,7 @@ func taschen(liste: Array, namen: Dictionary, gehalten: String) -> void:
 	if liste.is_empty():
 		return
 	var t := _zeile(_taschen, "Touchez une personne ou un objet." if gehalten != "" else "Vos poches", 18)
-	t.add_theme_stylebox_override("normal", _kasten(Color(DUNKEL, 0.8), 10, 12))
+	t.add_theme_stylebox_override("normal", _kasten(Color(FLAECHE, 0.8), 10, 12))
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var z := HBoxContainer.new()
 	z.add_theme_constant_override("separation", 8)
@@ -182,7 +185,7 @@ func taschen(liste: Array, namen: Dictionary, gehalten: String) -> void:
 		var b := _knopf(z, "objet_" + o, _beide(namen[o]), func() -> void: gegenstand.emit(o), 130)
 		b.custom_minimum_size.y = 62
 		if o == gehalten:
-			b.add_theme_stylebox_override("normal", _kasten(Color(0.45, 0.30, 0.14), 12, 12, GOLD))
+			b.add_theme_stylebox_override("normal", _kasten(Color(1.0, 0.90, 0.66), 12, 12, Color(0.86, 0.68, 0.36)))
 
 
 ## Ein Schritt im Dialog. x: titel, wer, name, farbe, text, ton, antworten (nur beim letzten Satz), extras …
@@ -199,7 +202,7 @@ func dialog(x: Dictionary) -> void:
 	if x.has("titel") or x.get("schliessbar", false):
 		var k := HBoxContainer.new()
 		_inhalt.add_child(k)
-		var t := _zeile(k, _beide(x.titel).replace("\n", "  ·  ") if x.has("titel") else "", 19, GOLD)
+		var t := _zeile(k, _beide(x.titel).replace("\n", "  ·  ") if x.has("titel") else "", 19, AKZENT)
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if x.get("schliessbar", false):
 			_knopf(k, "schliessen", "Fermer", func() -> void: geschlossen.emit(), 90)
@@ -211,15 +214,15 @@ func dialog(x: Dictionary) -> void:
 		_toene(_inhalt, x.toene)
 	if x.has("code"):
 		_zeile(_inhalt, x.code_text, 20)
-		_text(_inhalt, x.code, 38).add_theme_color_override("font_color", GOLD)
+		_text(_inhalt, x.code, 38).add_theme_color_override("font_color", AKZENT)
 		_zeile(_inhalt, x.bilanz, 17, LEISE)
 	var satz := HBoxContainer.new()
 	satz.add_theme_constant_override("separation", 14)
 	_inhalt.add_child(satz)
 	if x.wer != "consigne":
-		var f := Color.from_string(str(x.farbe), Color.GRAY)
+		var f := Color.from_string(str(x.farbe), Color.GRAY).lerp(Color.WHITE, 0.62)
 		var bild := PanelContainer.new()
-		bild.add_theme_stylebox_override("panel", _kasten(f, 30, 8, PAPIER))
+		bild.add_theme_stylebox_override("panel", _kasten(f, 30, 8, f.darkened(0.25)))
 		bild.custom_minimum_size = Vector2(60, 60)
 		bild.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		satz.add_child(bild)
@@ -228,18 +231,22 @@ func dialog(x: Dictionary) -> void:
 			kurz += w.left(1)
 		var ini := _text(bild, kurz.left(2).to_upper(), 22)
 		ini.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		if f.get_luminance() > 0.55:
-			ini.add_theme_color_override("font_color", Color(0.15, 0.1, 0.08))
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	satz.add_child(v)
 	if x.wer != "consigne":
-		_zeile(v, _beide(x.name).replace("\n", "  ·  ") + (" (crie de loin)" if x.get("ruft", false) else ""), 18, LEISE)
+		var wer := _zeile(v, _beide(x.name).replace("\n", "  ·  ") + (" (crie de loin)" if x.get("ruft", false) else ""), 18, LEISE)
+		wer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var s := _satz(v, x.text.fr)
 	if x.get("ton"):
 		s.add_theme_color_override("default_color", GRUEN if x.ton == "ok" else ORANGE)
 	if de and x.text.de != "":
 		_zeile(v, x.text.de, 19, LEISE)
+	if x.get("stimme", false):
+		var h := _knopf(satz, "noch_einmal", "Réécouter", func() -> void: noch_einmal.emit(), 100)
+		h.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		h.custom_minimum_size.y = 44
+		h.add_theme_font_size_override("font_size", 17)
 	if not x.has("antworten"):
 		var r := HBoxContainer.new()
 		r.alignment = BoxContainer.ALIGNMENT_END
@@ -328,15 +335,23 @@ func _toene(wo: Node, toene: Dictionary) -> void:
 		b.toggle_mode = false
 
 
+func markieren(b: Button, an: bool) -> void:
+	if an:
+		b.add_theme_stylebox_override("normal", _kasten(MARKIERT, 12, 12, Color(0.86, 0.68, 0.36)))
+	else:
+		b.remove_theme_stylebox_override("normal")
+
+
 func ton_laeuft(stueck: String) -> void:
 	for n: String in knoepfe:
 		if n.begins_with("ton_") and is_instance_valid(knoepfe[n]):
-			knoepfe[n].modulate = Color(1.35, 1.15, 0.7) if n == "ton_" + stueck else Color.WHITE
+			markieren(knoepfe[n], n == "ton_" + stueck)
 
 
 # --- Karten in der Bildmitte ---
 
-func start(titel_: Dictionary, stand: bool, hinweis := "") -> void:
+## stimmen: "" = da oder nicht zu haben, "holen" = Knopf zeigen, sonst Text zum Ladestand
+func start(titel_: Dictionary, stand: bool, hinweis := "", stimmen := "") -> void:
 	_kopf.visible = false
 	_taschen.visible = false
 	var v := karte(typo(titel_.fr), 560)
@@ -348,6 +363,11 @@ func start(titel_: Dictionary, stand: bool, hinweis := "") -> void:
 		_knopf(v, "fortsetzen", "Continuer l’enquête" + ("\nErmittlung fortsetzen" if de else ""), func() -> void: fortsetzen.emit())
 	_knopf(v, "neu", "Nouvelle enquête" + ("\nNeue Ermittlung" if de else ""), func() -> void: neues_spiel.emit())
 	_knopf(v, "stand", "Entrer un code" + ("\nSpielstand-Code eingeben" if de else ""), func() -> void: code_feld())
+	if stimmen == "holen":
+		_knopf(v, "stimmen", "Télécharger les voix" + ("\nStimmen laden (Klassencode)" if de else ""), func() -> void: stimmen_holen.emit())
+	elif stimmen != "":
+		_ladestand = _text(v, stimmen, 17)
+		_ladestand.add_theme_color_override("font_color", LEISE)
 	_knopf(v, "titel_deutsch", "Deutsch: " + ("an" if de else "aus"), func() -> void: deutsch.emit())
 
 
@@ -406,7 +426,7 @@ func carnet(notizen: Array, d: Dictionary, akte: Dictionary) -> void:
 		var hier := notizen.filter(func(n: String) -> bool: return d.notizen[n].rubrique == rubrik)
 		if hier.is_empty():
 			continue
-		_zeile(l, _beide(d.rubriken[rubrik]).replace("\n", "  ·  "), 19, GOLD)
+		_zeile(l, _beide(d.rubriken[rubrik]).replace("\n", "  ·  "), 19, AKZENT)
 		for n: String in hier:
 			_zeile(l, "–  " + typo(d.notizen[n].fr), 21)
 			if de:
@@ -416,10 +436,21 @@ func carnet(notizen: Array, d: Dictionary, akte: Dictionary) -> void:
 	_knopf(v, "karte_zu", "Fermer", func() -> void: geschlossen.emit())
 
 
-func menue(ruhig: bool, ton: bool) -> void:
+func ladestand(text: String) -> void:
+	if is_instance_valid(_ladestand):
+		_ladestand.text = text
+
+
+func menue(regler: Dictionary) -> void:
 	var v := karte("Menu", 460)
-	_knopf(v, "ruhig", "Mouvement doux: " + ("oui" if ruhig else "non") + ("\nRuhige Bewegung gegen Schwindel" if de else ""), func() -> void: schalter.emit("ruhig"))
-	_knopf(v, "ton", "Sons: " + ("oui" if ton else "non") + ("\nTon" if de else ""), func() -> void: schalter.emit("ton"))
+	_knopf(v, "ruhig", "Mouvement doux: " + ("oui" if regler.ruhig else "non") + ("\nRuhige Bewegung gegen Schwindel" if de else ""), func() -> void: schalter.emit("ruhig"))
+	var z := HBoxContainer.new()
+	z.add_theme_constant_override("separation", 8)
+	v.add_child(z)
+	for t: Array in [["ton", "Sons", "Ton"], ["stimmen", "Voix", "Stimmen"], ["musik", "Musique", "Musik"]]:
+		var b := _knopf(z, t[0], t[1] + FEST + ": " + ("oui" if regler[t[0]] else "non") + ("\n" + t[2] if de else ""), func() -> void: schalter.emit(t[0]))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = t[0] != "ton" and not regler.ton
 	_knopf(v, "hilfe", "Comment jouer ?" + ("\nWie spielt man?" if de else ""), func() -> void: hilfe())
 	_knopf(v, "zum_titel", "Écran de titre" + ("\nZum Startbild. Der Spielstand bleibt." if de else ""), func() -> void: schalter.emit("titel"))
 	_knopf(v, "karte_zu", "Fermer", func() -> void: geschlossen.emit())

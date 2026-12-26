@@ -1,12 +1,13 @@
 // Spielt ein Paket nach vorgegebenen Handlungen im Browser durch, mit Laufen und Fingertipps.
-// PAKET=drehbuch.zip WEGE=wege.json BILDER=ordner node tests/durchspielen.mjs   (Handlungen aus tests/wege.gd)
+// PAKET=drehbuch.zip [STIMMEN=stimmen.zip] WEGE=wege.json BILDER=ordner node tests/durchspielen.mjs   (Handlungen aus tests/wege.gd)
 import { readFileSync } from 'node:fs'
 import { ablauf, bild, bis, befehl, datei, knopf, laden, p, pause, pruefe } from './chrome.mjs'
 const wege = JSON.parse(readFileSync(process.env.WEGE, 'utf8'))
-const zuHoch = new Set(), draussen = new Set(), fotos = new Set()
+const zuHoch = new Set(), draussen = new Set(), fotos = new Set(), stumm = new Set()
 
 function passt(w) {
   if (w.offen && w.oberkante < 0) zuHoch.add(w.knoten)
+  if (process.env.STIMMEN && w.offen && w.zeile && !w.knoepfe.noch_einmal) stumm.add(w.zeile)
   for (const [n, [x, y]] of Object.entries(w.knoepfe)) if (x < 0 || y < 0 || x > w.breite || y > w.hoehe) draussen.add(`${w.knoten}:${n}`)
 }
 async function lesen() {
@@ -22,6 +23,7 @@ await ablauf(async () => {
   let erst = true
   for (const [weg, schritte] of Object.entries(wege)) {
     await laden('?probe', (w) => w.knoepfe.ohne || w.knoepfe.neu)
+    if (erst && process.env.STIMMEN) { await datei(process.env.STIMMEN); await bis('Stimmen', (w) => w.meldung?.includes('Stimmen sind')) }
     if (erst) { await datei(process.env.PAKET); await bis('Titel', (w) => w.knoepfe.neu); await bild('titel') }
     await knopf('neu'); await pause(300)
     if (!erst) await knopf('ja_neu')
@@ -50,5 +52,6 @@ await ablauf(async () => {
     pruefe(`Weg ${weg}: ${schritte.length} Handlungen bis zum Ende, jeder Spielstand stimmt`, falsch === 0)
   }
   pruefe('Kein Dialog ragt oben heraus', zuHoch.size === 0, [...zuHoch].join(' '))
+  if (process.env.STIMMEN) pruefe('Jeder Satz hat eine Aufnahme', stumm.size === 0, [...stumm].slice(0, 5).join(' | '))
   pruefe('Alle Knöpfe liegen im Bild', draussen.size === 0, [...draussen].join(' '))
 })

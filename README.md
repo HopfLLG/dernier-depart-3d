@@ -7,8 +7,9 @@
 | `godot/skripte/kern.gd` | Spielregeln und Spielstand-Codes, ohne Grafik und ohne Inhalt |
 | `godot/skripte/welt.gd`, `gitter.gd` | Räume, Türen und Stellen aus den Paketdaten, Wegsuche |
 | `godot/skripte/fenster.gd`, `spiel.gd` | Oberfläche und Ablauf |
+| `godot/skripte/klang.gd` | Stimmen, Musik, Raumklang, Mundbewegung |
 | `godot/demo/` | Demofassung im selben Datenformat |
-| `blender/` | Python-Skripte, die Räume und Figur bauen und das Licht backen: `flaechen.py` und `schilder.py` (Materialbilder), `bau.py` (Baukasten), `untergeschoss.py` (Einrichtung der sechs Räume, mit `-- entwurf` als schnelle Vorschau), `figuren.py` (zehn Personen und ihre Bewegungen) |
+| `blender/` | Python-Skripte, die Räume und Figur bauen und das Licht backen: `flaechen.py` und `schilder.py` (Materialbilder), `bau.py` (Baukasten), `untergeschoss.py` (Einrichtung der sechs Räume, mit `-- entwurf` als schnelle Vorschau), `figuren.py` (zehn Personen und ihre Bewegungen), `pastell.py` (Farbpalette für alles), `toene.py` (Raumklänge und Signale) |
 | `werkzeuge/` | Build, Größengrenze, Sperre gegen geschützte Inhalte |
 | `tests/` | Logik, Vergleich, Durchläufe in Chrome |
 

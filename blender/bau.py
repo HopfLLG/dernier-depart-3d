@@ -6,6 +6,8 @@ Materialbilds (+128 = leuchtet selbst). So braucht ein ganzer Raum nur einen Zei
 Koordinaten wie im Spiel: x nach Osten, y nach oben, z nach Sueden (Blender: x, -z, y)."""
 import bpy, json, math, os, random, struct, sys, zlib
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pastell import hexfarbe
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 ZIEL = os.path.join(os.path.dirname(HIER), "godot", "raeume")
@@ -21,6 +23,7 @@ LICHTSPANNE = 4.0
 def lin(h):
     if not isinstance(h, str):
         return h
+    h = hexfarbe(h)
     return tuple((int(h[i:i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5))
 
 
@@ -244,8 +247,8 @@ class Raum:
                 s.gruppe = "raum"
 
     # --- Backen und Schreiben ---
-    def fertig(s, pixel, mitte=0.62, proben=512):
-        szene_leeren(16 if ENTWURF else proben)
+    def fertig(s, pixel, mitte=0.74, proben=512):
+        szene_leeren(96 if ENTWURF else proben)
         if ENTWURF: pixel //= 2
         me = bpy.data.meshes.new(s.name)
         me.from_pydata([(x, -z, y) for x, y, z in s.V], [], [p[0] for p in s.P])
@@ -282,8 +285,8 @@ class Raum:
         h = a.mean(2); faktor = mitte / np.median(h[h > 0.004])
         # Fuer die Augen: Schatten anheben, Farbstich der Lampen mildern
         h = np.maximum(a.mean(2, keepdims=True), 1e-6)
-        a = h + (a - h) * 0.55
-        a *= (h * faktor / mitte) ** -0.30
+        a = h + (a - h) * 0.32
+        a *= (h * faktor / mitte) ** -0.42
         a = np.sqrt(np.clip(a * faktor / LICHTSPANNE, 0, 1))
         png(os.path.join(ZIEL, s.name + "_licht.png"), a)
         # Namen der Materialien werden zu Objektnamen

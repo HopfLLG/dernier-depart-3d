@@ -46,7 +46,7 @@ func bauen(drehbuch: Dictionary, bilder := {}) -> void:
 	_raute.mesh = m
 	var s := StandardMaterial3D.new()
 	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	s.albedo_color = Color(1, 0.80, 0.22)
+	s.albedo_color = Color(0.98, 0.76, 0.36)
 	_raute.material_override = s
 	_raute.visible = false
 	add_child(_raute)
@@ -55,7 +55,7 @@ func bauen(drehbuch: Dictionary, bilder := {}) -> void:
 func _licht() -> void:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.30, 0.29, 0.28)
+	e.background_color = Color(0.80, 0.84, 0.90)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(1, 0.96, 0.90)
 	e.ambient_light_energy = 0.62
@@ -144,10 +144,11 @@ func _schild(text: String, wo: Vector3, groesse := 40) -> Label3D:
 	l.font_size = groesse
 	l.pixel_size = 0.004
 	l.outline_size = 10
-	l.outline_modulate = Color(0.12, 0.08, 0.06)
-	l.modulate = Color(0.98, 0.94, 0.86)
+	l.outline_modulate = Color(0.99, 0.97, 0.94)
+	l.modulate = Color(0.24, 0.20, 0.28)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.position = wo
+	l.add_to_group("schilder")
 	l.visibility_range_begin = 2.1  # aus der Naehe steht der Name im Dialog
 	l.visibility_range_end = 11
 	return l
@@ -246,10 +247,28 @@ func ziel(n: String) -> void:
 		_raute.position = Vector3(o.x, hoch, o.z)
 
 
-func spricht(wer: String) -> void:
+## Wer dran ist. dauer: so lange redet die Person, wenn es keine Aufnahme gibt
+func spricht(wer: String, dauer := 0.0) -> void:
 	_raute.visible = _ziel != "" and wer == ""
+	get_tree().call_group("schilder", "set_visible", wer == "")
 	for n: String in figuren:
 		figuren[n].spricht = figuren[n].person == wer and _stellen[n].visible
+		figuren[n].rede = dauer
+		figuren[n].mund = -1.0
+
+
+## Wo die Person steht, die gerade spricht. INF: niemand in der Naehe
+func sprecher(von: Vector2) -> Vector2:
+	for n: String in figuren:
+		if figuren[n].spricht and figuren[n].ort().distance_to(von) < 5.0:
+			return figuren[n].ort()
+	return Vector2.INF
+
+
+func mund(offen: float) -> void:
+	for n: String in figuren:
+		if figuren[n].spricht:
+			figuren[n].mund = offen
 
 
 func raum_bei(p: Vector2) -> Dictionary:
