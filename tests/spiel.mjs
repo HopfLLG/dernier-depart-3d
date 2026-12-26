@@ -57,5 +57,11 @@ await ablauf(async () => {
   for (const z of code.replaceAll('-', '')) await knopf('z_' + z)
   await knopf('z_ok'); w = await bis('Spiel', (w) => w.im_spiel)
   pruefe('Spielstand-Code stellt den Stand her', w.code === code && w.e.flags.includes('fertig'))
+  // Klassencode im Feld fuer Spielstaende: holt das Drehbuch neu
+  server_.an = true; await laden('?probe', (w) => w.knoepfe.stand); server_.geholt = []
+  await knopf('stand'); for (const z of CODE) await knopf('z_' + z)
+  await knopf('z_ok'); await bis('Titel', (w) => w.knoepfe.fortsetzen && !w.knoepfe.z_ok)
+  pruefe('Klassencode geht auch im Feld für Spielstände', server_.geholt.includes('/geheim.zip'))
+  await knopf('fortsetzen'); await bis('Spiel', (w) => w.im_spiel && w.stellen.temoin_1 !== undefined); await pause(600)
   await finger(540, 600); await bis('Gehen', (w) => w.geht); pruefe('Tippen auf den Boden geht hin', true)
 })

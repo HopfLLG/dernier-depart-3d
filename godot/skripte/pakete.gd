@@ -108,10 +108,16 @@ func mit_code(name_: String, code: String) -> String:
 		return "Dieser Code stimmt nicht."
 	if a.code == 429:
 		return "Zu viele Versuche. Bitte ein paar Minuten warten."
+	if a.code == 404:
+		return "Der Code stimmt, aber der Paketeintrag fehlt auf dem Server (eintrag.sql ausführen)."
+	if a.code == 500:
+		return "Der Server findet die Paketdatei nicht (drehbuch.zip im Bucket „pakete“?)."
 	if a.code != 200 or not w is Dictionary or not w.has("url"):
 		return "Der Server antwortet nicht. Bitte später noch einmal versuchen."
 	var d := await _holen(str(w.url))
-	if d.code != 200 or summe(d.inhalt) != str(w.sha256):
+	if d.code == 200 and summe(d.inhalt) != str(w.sha256):
+		return "Paketdatei und Eintrag passen nicht zusammen. Bitte drehbuch.zip und eintrag.sql aus demselben Stand hochladen."
+	if d.code != 200:
 		return "Das Paket konnte nicht vollständig geladen werden. Bitte noch einmal versuchen."
 	if not _ablegen(name_ + ".zip", d.inhalt, str(w.sha256)):
 		return "Der Browser lässt das Speichern nicht zu. Ist der private Modus an?"

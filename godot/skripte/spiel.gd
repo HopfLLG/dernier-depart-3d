@@ -164,6 +164,9 @@ func _laden(roh: PackedByteArray, dateien: Dictionary) -> void:
 			if b.load_webp_from_buffer(dateien[n]) == OK:
 				b.generate_mipmaps()
 				ui.bilder[n.get_file().get_basename()] = ImageTexture.create_from_image(b)
+	for alt: Node in [welt, spieler, _kreis]:
+		if is_instance_valid(alt):
+			alt.free()
 	welt = Welt.new()
 	add_child(welt)
 	welt.bauen(kern.d, ui.bilder)
@@ -241,7 +244,17 @@ func _spielen(stand: Dictionary) -> void:
 
 func _stand_code(text: String) -> void:
 	var s = kern.aus_code(text)
-	if s == null:
+	if s == null and text.length() == 8 and text.is_valid_int() and pakete.server_da():
+		# Acht Ziffern sind der Klassencode: hier getippt, holt er das Drehbuch neu
+		ui.eingabe_leeren()
+		ui.code_feld("Code wird geprüft …")
+		var x: String = await pakete.mit_code(PAKET, text)
+		if x == "":
+			demo = false
+			_paket()
+		else:
+			ui.code_feld(x)
+	elif s == null:
 		ui.code_feld("Ce code ne marche pas. Vérifiez les lettres et les chiffres." + ("\nDieser Code stimmt nicht." if regler.de else ""))
 	else:
 		ui.eingabe_leeren()
