@@ -114,6 +114,7 @@ export async function finger(x, y, nx = x, ny = y) {
 }
 export const knopf = async (n) => { const w = await bis('Knopf ' + n, (w) => w.knoepfe[n]); await finger(...w.knoepfe[n]) }
 // so weit wischen, bis der Ort in der Bildmitte liegt
+export const auftakt = async () => { await bis('Auftakt', (w) => w.auftakt >= 0 || w.vorspann); await knopf('auftakt_weiter'); await bis('Vorspann', (w) => w.vorspann) }
 export async function wende(ort) {
   for (let i = 0; i < 8; i++) {
     const w = await p(), z = ort(w)

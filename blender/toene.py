@@ -83,4 +83,10 @@ signal("nehmen", [(klang(520, 0.25), 0), (klang(780, 0.35, 0.8), 0.07), (tick(15
 # Akkuschrauber: vier kurze Laeufe
 def motor(d): t = np.arange(int(d * R)) / R; f = 210 + 190 * np.minimum(1, t / 0.08); p = 2 * np.pi * np.cumsum(f) / R; return (np.sign(np.sin(p)) * 0.25 + np.sin(2 * p) * 0.4 + 0.25 * r.standard_normal(len(t))) * np.minimum(1, np.minimum(t, d - t) / 0.03)
 signal("schrauber", [(motor(0.24), 0.05), (motor(0.24), 0.38), (motor(0.24), 0.70), (motor(0.26), 1.02)], 1.35, 0.3)
+# Museum: grosser stiller Saal. Alarm: weiche Zweitonfolge, kein Schrillen
+a = rauschen(L, 50, 260) * 0.12 + rauschen(L, 300, 900) * 0.02
+for s in (2.2, 6.9, 9.8): dazu(a, tick(500, 0.12), s)
+schreibe("ort_saal", a, 0.25)
+def huepf(hz, d): t = np.arange(int(d * R)) / R; return (np.sin(2 * np.pi * hz * t) + 0.25 * np.sin(4 * np.pi * hz * t)) * np.minimum(1, np.minimum(t, d - t) / 0.02)
+signal("alarm", [(huepf(740 if i % 2 == 0 else 587, 0.34), i * 0.36) for i in range(14)], 5.1, 0.35)
 print("Toene fertig")

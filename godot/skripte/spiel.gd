@@ -11,6 +11,7 @@ const Speicher := preload("res://skripte/speicher.gd")
 const Klang := preload("res://skripte/klang.gd")
 const PAKET := "drehbuch"
 const Vorspann := preload("res://skripte/vorspann.gd")
+const Auftakt := preload("res://skripte/auftakt.gd")
 const STIMMEN := "stimmen"
 const VORSPANN := "vorspann"
 const NAMEN := {"vorspann": "Prologue", "stimmen": "Voix"}
@@ -56,6 +57,7 @@ var _tuerstand := []
 var _nur_stimmen := false
 var vorspann: Node3D
 var _vorspann_daten := {}
+var auftakt: Node3D
 var _passer := ""
 var _fehlt := {}        ## Pakete, die es auf dem Server nicht gibt
 
@@ -330,8 +332,30 @@ func _titel(hinweis := "") -> void:
 func _neu() -> void:
 	if demo or _vorspann_daten.is_empty():
 		_spielen(kern.neu())
+	elif Auftakt.gibt_es():
+		_auftakt_an()
 	else:
 		_vorspann_an(false)
+
+
+## Eine Fahrt durch den Ausstellungssaal, dann beginnt der Vorspann in der Schule
+func _auftakt_an() -> void:
+	_vorspann_weg()
+	im_spiel = false
+	_karte = false
+	f = {}
+	ui.karte_weg()
+	ui.dialog({})
+	ui._kopf.visible = false
+	welt.visible = false
+	spieler.gesperrt = true
+	auftakt = Auftakt.new()
+	add_child(auftakt)
+	auftakt.fertig.connect(func() -> void:
+		auftakt.abbauen()
+		auftakt = null
+		_vorspann_an(false))
+	auftakt.bauen(self)
 
 
 func _vorspann_oeffnen() -> void:
@@ -882,7 +906,7 @@ func _melden() -> void:
 		"geht": not spieler.pfad.is_empty(), "stellen": stellen, "im_spiel": im_spiel, "karte": _karte, "e": e, "ziel": kern.ziel(e).point, "raute": welt._raute.visible,
 		"knoten": f.get("knoten"), "zeile": f.zeilen[f.i].fr if not f.is_empty() and f.zeilen.size() else "", "offen": not f.is_empty(),
 		"unterkante": ui._dialog.get_global_rect().end.y if ui._dialog.visible else 0.0, "oberkante": ui._dialog.global_position.y if ui._dialog.visible else 0.0,
-		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "stimme": klang.spricht(), "mund": klang.mund(), "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo, "vorspann": vorspann.zustand() if vorspann else null}), true)
+		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "stimme": klang.spricht(), "mund": klang.mund(), "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo, "auftakt": auftakt._t if auftakt else -1.0, "vorspann": vorspann.zustand() if vorspann else null}), true)
 
 
 func _knopforte() -> Dictionary:

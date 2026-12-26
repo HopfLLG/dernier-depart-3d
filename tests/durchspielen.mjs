@@ -1,7 +1,7 @@
 // Spielt ein Paket nach vorgegebenen Handlungen im Browser durch, mit Laufen und Fingertipps.
 // PAKET=drehbuch.zip [STIMMEN=stimmen.zip] WEGE=wege.json BILDER=ordner node tests/durchspielen.mjs   (Handlungen aus tests/wege.gd)
 import { readFileSync } from 'node:fs'
-import { ablauf, bild, bis, befehl, datei, knopf, laden, p, pause, pruefe } from './chrome.mjs'
+import { ablauf, auftakt, bild, bis, befehl, datei, knopf, laden, p, pause, pruefe } from './chrome.mjs'
 const wege = JSON.parse(readFileSync(process.env.WEGE, 'utf8'))
 const zuHoch = new Set(), draussen = new Set(), fotos = new Set(), stumm = new Set()
 
@@ -29,7 +29,7 @@ await ablauf(async () => {
     await knopf('neu'); await pause(300)
     if (!erst) await knopf('ja_neu')
     erst = false
-    if (process.env.VORSPANN) { await bis('Vorspann', (w) => w.vorspann && !w.vorspann.beschaeftigt); await knopf('passer'); for (const z of process.env.PASSER) await knopf('p_' + z) }
+    if (process.env.VORSPANN) { await auftakt(); await bis('Vorspann', (w) => w.vorspann && !w.vorspann.beschaeftigt); await knopf('passer'); for (const z of process.env.PASSER) await knopf('p_' + z) }
     await bis('Hilfe', (w) => w.im_spiel && w.knoepfe.karte_zu); await knopf('karte_zu'); await pause(200)
     // auf dem zweiten Weg mit deutscher Hilfe: Die Fenster sind dann am groessten
     if (weg !== Object.keys(wege)[0]) await knopf('deutsch')

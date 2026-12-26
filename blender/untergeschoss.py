@@ -637,11 +637,58 @@ def stapler(r, x, z):
         r.zyl(0.3, 0.7, 2.12, 2.2, 0.05, F="#ff9a2a", glut=1); r.bild(-0.552, 0.6, 0.4, "w", 0.3, 0.3, "tafel", tafel(4))
 
 
-ALLE = dict(couloir=couloir, atelier=atelier, surveillance=surveillance, nord=nord, transport=transport, quai=quai)
+def saal():
+    """Ausstellungssaal fuer den Auftakt (godot/skripte/auftakt.gd). Die drei Bilder an der Nordwand haengt das Spiel hinein, die vierte Stelle ist leer."""
+    r = Raum("saal", 0, 17, 0, 9, 4.5, {})
+    boden(r, "parkett", "#e0b98c", ("holz", "#b98a62"), 0.30)
+    r.waende([(0, 0.92, "glatt", "#dfe6df"), (0.92, 3.9, "putz", "#9fc0b4"), (3.9, 4.5, "putz", "#f3ece0")], [("o", 3.0, 6.0, 0, 3.0)], sockel="#cdd8cf", leiste=(0.90, "glatt", "#eee6d6"))
+    decke(r, "decke", "#f7f2ea")
+    for q in "nswo": L = 17 if q in "ns" else 9; r.wk(q, 0, L, 3.84, 3.98, 0, 0.09, "glatt", "#f6f0e4", 0.03); r.wk(q, 0, L, 4.36, 4.5, 0, 0.16, "glatt", "#f6f0e4", 0.05)
+    # Kassetten in der Vertaefelung
+    for q, L in (("n", 17), ("s", 17), ("w", 9)):
+        a = 0.5
+        while a < L - 1.3: r.wk(q, a, a + 1.1, 0.24, 0.80, 0, 0.018, "glatt", "#eaf0ea", 0.012); a += 1.35
+    # Durchgang nach Osten mit dunklerem Nachbarsaal
+    for a, b in ((2.8, 3.02), (5.98, 6.2)): r.wk("o", a, b, 0, 3.1, -0.1, 0.07, "glatt", "#efe6da", 0.02)
+    r.wk("o", 2.7, 6.3, 2.98, 3.28, -0.1, 0.10, "glatt", "#efe6da", 0.03)
+    r.flaeche([(16.9, 0, 3), (20.5, 0, 3), (20.5, 0, 6), (16.9, 0, 6)], (0, 1, 0), "parkett", "#c9a27c"); r.flaeche([(16.9, 3, 3), (20.5, 3, 3), (20.5, 3, 6), (16.9, 3, 6)], (0, -1, 0), "putz", "#cfd9d4")
+    r.flaeche([(20.5, 0, 3), (20.5, 0, 6), (20.5, 3, 6), (20.5, 3, 3)], (-1, 0, 0), "putz", "#b9a6c4")
+    for z, n in ((3, 1), (6, -1)): r.flaeche([(16.9, 0, z), (20.5, 0, z), (20.5, 3, z), (16.9, 3, z)], (0, 0, n), "putz", "#b9a6c4")
+    r.licht(19.2, 2.8, 4.5, 26, WARM, 1, 1); r.dreh(20.0, 0, 4.5, [(0.24, 0), (0.24, 0.9), (0.28, 0.95), (0, 0.95)], "glatt", "#efe6da", 18); r.dreh(20.0, 0.95, 4.5, [(0.07, 0), (0.17, 0.18), (0.20, 0.36), (0.09, 0.52), (0.12, 0.60), (0, 0.58)], "glatt", "#7fa6c4", 18)
+    # Nordwand: drei Rahmen, Platz 4 leer
+    for a, b, h in ((2.9, 0.98, 1.20), (6.6, 1.32, 1.10), (10.3, 1.40, 1.04)):
+        gerahmt(r, "n", a, 1.98, b, h, "glatt", (0, 0, 1, 1), GOLD, True, "#f3eee0")
+        r.wk("n", a - b / 2 - 0.13, a + b / 2 + 0.13, 1.98 - h / 2 - 0.13, 1.98 + h / 2 + 0.13, 0, 0.022, "holz", "#b98a3a", 0.01)
+        r.wk("n", a + b / 2 + 0.26, a + b / 2 + 0.50, 1.32, 1.47, 0, 0.012, "glatt", "#fbf7ee"); r.wk("n", a + b / 2 + 0.29, a + b / 2 + 0.45, 1.41, 1.425, 0.012, 0.014, "glatt", "#8a8078"); r.wk("n", a + b / 2 + 0.29, a + b / 2 + 0.42, 1.37, 1.38, 0.012, 0.014, "glatt", "#b0a8a0")
+    a = 14.0; r.wb("n", a, 1.98, 1.12, 1.44, "putz", (0, 0, 0.56, 0.72), 0.004, "#b3d0c5")
+    for x in (a - 0.3, a + 0.3): r.wk("n", x - 0.012, x + 0.012, 2.50, 2.54, 0, 0.035, "stahl", MESSING)
+    r.wk("n", a - 0.18, a + 0.18, 2.93, 2.965, 0.13, 0.17, "stahl", MESSING, 0.01); r.wk("n", a - 0.012, a + 0.012, 2.86, 2.96, 0, 0.14, "stahl", MESSING); r.wk("n", a - 0.16, a + 0.16, 2.923, 2.93, 0.135, 0.165, glut=1, F="#ffe2ae"); r.licht(a, 2.89, 0.34, 12, WARM, r=0.05)
+    r.wk("n", a + 0.82, a + 1.06, 1.32, 1.47, 0, 0.012, "glatt", "#fbf7ee"); r.wk("n", a + 0.85, a + 1.01, 1.41, 1.425, 0.012, 0.014, "glatt", "#8a8078"); r.wk("n", a + 0.85, a + 0.98, 1.37, 1.38, 0.012, 0.014, "glatt", "#b0a8a0")
+    # Absperrung: Pfosten mit Kordel, die letzte ist gerissen
+    P = [1.6, 4.4, 5.2, 8.0, 8.9, 11.7, 12.7, 15.3]
+    for x in P: r.zyl(x, 1.25, 0, 0.03, 0.15, "stahl", MESSING, 18); r.zyl(x, 1.25, 0.03, 0.88, 0.02, "stahl", MESSING, 10); r.kugel(x, 0.91, 1.25, 0.04, "stahl", MESSING, 10)
+    for x0, x1 in zip(P[::2], P[1::2]):
+        n = 10
+        if x0 > 12: q = [(x0, 0.84, 1.25), (x0 + 0.10, 0.45, 1.28), (x0 + 0.20, 0.10, 1.32), (x0 + 0.5, 0.03, 1.45), (x0 + 0.95, 0.03, 1.36), (x0 + 1.4, 0.03, 1.55)]
+        else: q = [(x0 + (x1 - x0) * i / n, 0.84 - 0.26 * (1 - (2 * i / n - 1) ** 2), 1.25) for i in range(n + 1)]
+        for u, v in zip(q, q[1:]): r.rohr(u, v, 0.022, "glatt", "#c9707c", 7)
+    # Baenke, Teppich, Suedwand, Westwand
+    for x in (4.75, 10.3): bank(r, x, 5.2, 2.2, "#d98f94")
+    teppich(r, 1.6, 15.4, 3.9, 6.5, "#b9cfd9", "#e8d3a2")
+    for a, b, h, v in ((3.0, 1.5, 1.1, 0), (7.0, 1.1, 0.85, 3), (10.8, 1.6, 1.15, 1), (14.4, 1.1, 0.85, 2)): gerahmt(r, "s", a, 1.98, b, h, "gemaelde", VIERTEL[v], GOLD, True)
+    gerahmt(r, "w", 4.5, 2.1, 2.1, 1.5, "gemaelde", VIERTEL[1], GOLD, True)
+    for z in (1.4, 7.7): pflanze(r, 0.75, z, 1.7, "#d9a58c"); pflanze(r, 16.3, z, 1.5, "#d9a58c", 1)
+    loescher(r, 16.6, 6.95, 1) if False else None
+    # Oberlicht: langes Glasdach
+    for x in (2.6, 5.55, 8.5, 11.45, 14.4): deckenfeld(r, x, 4.5, 2.5, 2.6, 62, (0.94, 0.97, 1), "#f2f7ff")
+    return r, 1024
+
+
+ALLE = dict(saal=saal, couloir=couloir, atelier=atelier, surveillance=surveillance, nord=nord, transport=transport, quai=quai)
 wahl = [a for a in sys.argv if a in ALLE] or list(ALLE)
 datei = os.path.join(ZIEL, "raeume.json")
 info = json.load(open(datei)) if os.path.exists(datei) else {}
-HELL = dict(couloir=0.62, atelier=0.60, surveillance=0.46, nord=0.62, transport=0.60, quai=0.55)
+HELL = dict(saal=0.66, couloir=0.62, atelier=0.60, surveillance=0.46, nord=0.62, transport=0.60, quai=0.55)
 for n in wahl:
     r, px = ALLE[n]()
     sperren, licht = r.fertig(px, HELL[n])

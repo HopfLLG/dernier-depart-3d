@@ -1,7 +1,7 @@
 // Klassenmodus gegen einen nachgebauten Server: anmelden, Karten teilen, Freigabe, Spuren, Bericht, Netzausfall.
 // Aufruf: VORSPANN=vorspann.zip DATEN=vorspann.json PAKET=drehbuch.zip node tests/klasse.mjs
 import { readFileSync } from 'node:fs'
-import { ablauf, basis, befehl, bild, bis, datei, finger, knopf, laden, p, pause, pruefe, server_ } from './chrome.mjs'
+import { ablauf, auftakt, basis, befehl, bild, bis, datei, finger, knopf, laden, p, pause, pruefe, server_ } from './chrome.mjs'
 const D = JSON.parse(readFileSync(process.env.DATEN)), T = D.zeugen, ich = T.wer[0], andere = T.wer[3]
 const s = { offen: false, karten: new Set(), rufe: [], bericht: null }
 server_.rpc = (fn, a) => {
@@ -24,7 +24,7 @@ const tippe = async (n) => {
 }
 await ablauf(async () => {
   await laden('?probe', (w) => w.knoepfe.ohne); await datei(process.env.VORSPANN); await bis('Vorspann', (w) => /geladen/.test(w.meldung)); await datei(process.env.PAKET); await bis('Titel', (w) => w.knoepfe.neu)
-  await knopf('neu'); await auf('Schule', (x) => !x.beschaeftigt)
+  await knopf('neu'); await auftakt(); await auf('Schule', (x) => !x.beschaeftigt)
   await befehl({ klasse: basis.slice(0, -1), vorspann: { szene: 'zeugen', station: D.schule.tisch, gesehen: [], t: { teil: 'modus', klasse: false, sitzung: '', team: '', rolle: '', rang: 0, fragen: [], karten: [], spuren: [] } } })
   await auf('Zeugen', (x) => x.szene === 'zeugen' && x.tafel); await pause(800)
   await tippe('klasse'); for (const z of '1111') await tippe('s_' + z); await tippe('team_0'); await tippe('rolle_' + ich); await tippe('beitreten'); await pause(600); await bild('k-falsch')

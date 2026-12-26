@@ -1,7 +1,7 @@
 // Spielt den Vorspann mit dem echten Paket durch, mit absichtlichen Fehlern. Nur mit den geschuetzten Dateien moeglich.
 // Aufruf: VORSPANN=vorspann.zip DATEN=vorspann.json PAKET=drehbuch.zip [STIMMEN=stimmen.zip] node tests/vorspann.mjs
 import { readFileSync } from 'node:fs'
-import { ablauf, befehl, bild, bis, datei, finger, knopf, laden, p, pause, pruefe } from './chrome.mjs'
+import { ablauf, auftakt, befehl, bild, bis, datei, finger, knopf, laden, p, pause, pruefe } from './chrome.mjs'
 const D = JSON.parse(readFileSync(process.env.DATEN)), S = D.schule, Z = D.zeitung, T = D.zeugen
 const v = async () => (await p()).vorspann
 const auf = (was, fn, ms) => bis(was, (w) => w.vorspann && fn(w.vorspann, w), ms)
@@ -19,7 +19,7 @@ await ablauf(async () => {
   await laden('?probe', (w) => w.knoepfe.ohne)
   for (const f of ['VORSPANN', 'STIMMEN']) if (process.env[f]) { await datei(process.env[f]); await bis(f, (w) => /geladen/.test(w.meldung)); await pause(300) }
   await datei(process.env.PAKET); await bis('Titel', (w) => w.knoepfe.neu)
-  await knopf('neu')
+  await knopf('neu'); await auftakt()
   for (const id of Object.keys(S.stationen)) {
     if (id === S.tisch) break
     const s = S.stationen[id]
@@ -81,7 +81,7 @@ await ablauf(async () => {
   const w = await bis('Spiel', (w) => w.im_spiel && !w.vorspann, 20000); pruefe('Nach der Zugfahrt beginnt das Spiel', w.e.flags.length === 0)
   // Ueberspringen mit Code
   await knopf('karte_zu'); await knopf('menue'); await pause(200); await knopf('zum_titel'); await pause(300); await knopf('neu'); await pause(300)
-  if ((await p()).knoepfe.ja_neu) await knopf('ja_neu')
+  if ((await p()).knoepfe.ja_neu) await knopf('ja_neu'); await auftakt()
   await auf('Vorspann', (x) => !x.beschaeftigt); await knopf('passer'); for (const z of '0000') await knopf('p_' + z); await bild('v-passer')
   pruefe('Falscher Code überspringt nicht', !!(await v())); for (const z of D.passer) await knopf('p_' + z)
   await bis('Spiel', (w) => w.im_spiel && !w.vorspann); pruefe('Überspringen mit dem Code der Lehrkraft', true)
