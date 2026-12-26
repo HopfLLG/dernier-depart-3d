@@ -19,8 +19,13 @@ await ablauf(async () => {
   await knopf('neu'); await bis('Hilfe', (w) => w.im_spiel && w.knoepfe.karte_zu); await bild('s2-hilfe'); await knopf('karte_zu')
   let w = await bis('Welt', (w) => !w.karte); await pause(500); await bild('s3-flur')
 
-  // Tuer mit dem Finger antippen: verschlossen
-  await befehl({ stelle: 'temoin_1', gehen: true }); w = await bis('Gespräch', (w) => w.offen)
+  // Verschlossene Tuer, dann die Person: beides mit dem Finger
+  await finger(320, 420); w = await bis('Tür', (w) => w.offen)
+  pruefe('Tür antippen: hingehen, sie ist zu', w.knoten === null && w.zeile.includes('porte'), w.zeile)
+  await knopf('weiter'); await bis('Welt', (w) => !w.offen)
+  await knopf('menue'); await pause(300); await knopf('zum_titel'); await pause(300); await knopf('neu'); await bis('Neu', (w) => w.im_spiel && w.knoepfe.karte_zu); await knopf('karte_zu'); await pause(500)
+  w = await p(); await finger(...w.stellen.temoin_1)
+  w = await bis('Gespräch', (w) => w.offen)
   pruefe('Gespräch beginnt', w.knoten === 'gruss')
   const u = await p()
   // das orange Wort in der Zeile suchen
