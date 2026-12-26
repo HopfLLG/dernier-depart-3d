@@ -307,6 +307,8 @@ func _laden(roh: PackedByteArray, dateien: Dictionary) -> void:
 	e = kern.neu()
 	_ort_setzen()
 	_welt_neu()
+	if welt.kiste:
+		welt.kiste.vorwaermen(spieler)
 	_titel()
 
 

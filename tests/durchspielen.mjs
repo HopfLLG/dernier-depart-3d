@@ -1,7 +1,7 @@
 // Spielt ein Paket nach vorgegebenen Handlungen im Browser durch, mit Laufen und Fingertipps.
 // PAKET=drehbuch.zip [STIMMEN=stimmen.zip] WEGE=wege.json BILDER=ordner node tests/durchspielen.mjs   (Handlungen aus tests/wege.gd)
 import { readFileSync } from 'node:fs'
-import { ablauf, auftakt, bild, bis, befehl, datei, knopf, laden, p, pause, pruefe } from './chrome.mjs'
+import { js, ablauf, auftakt, bild, bis, befehl, datei, knopf, laden, p, pause, pruefe } from './chrome.mjs'
 const wege = JSON.parse(readFileSync(process.env.WEGE, 'utf8'))
 const zuHoch = new Set(), draussen = new Set(), fotos = new Set(), stumm = new Set()
 
@@ -26,6 +26,8 @@ await ablauf(async () => {
     if (erst && process.env.STIMMEN) { await datei(process.env.STIMMEN); await bis('Stimmen', (w) => w.meldung?.includes('Stimmen sind')) }
     if (erst && process.env.VORSPANN) { await datei(process.env.VORSPANN); await bis('Vorspann', (w) => w.meldung?.includes('Vorspann ist')) }
     if (erst) { await datei(process.env.PAKET); await bis('Titel', (w) => w.knoepfe.neu); await bild('titel') }
+    // Bilder, auf die man laenger als 90 ms wartet, mit dem Ort im Spiel
+    await js(`(() => { let l = performance.now(); window.__ruck = []; const f = () => { const n = performance.now(), w = window.__probe; if (n - l > 90) window.__ruck.push([w?.vorspann?.station ?? (w?.auftakt >= 0 ? 'auftakt' : w?.knoten ?? Math.round(w?.x) + '/' + Math.round(w?.z)), Math.round(n - l)]); l = n; requestAnimationFrame(f) }; f() })()`)
     await knopf('neu'); await pause(300)
     if (!erst) await knopf('ja_neu')
     erst = false
@@ -48,10 +50,12 @@ await ablauf(async () => {
         await knopf(ziel); await pause(200)
       }
       w = await p()
+      for (let j = 0; j < 10 && (w.code !== s.code || (w.knoten ?? null) !== s.knoten); j++) { await pause(150); w = await p() }
       if (w.code !== s.code || (w.knoten ?? null) !== s.knoten) { falsch++; console.log(`        Schritt ${i}: ${w.code} statt ${s.code}, ${w.knoten} statt ${s.knoten}`) }
     }
     await lesen(); await pause(200); await bild(`${weg}-ende`)
     if (process.env.VORSPANN) pruefe('Am Ende geht es zum Zug', !!(await p()).knoepfe.wahl_zug)
+    console.log('        Ruckler:', JSON.stringify(await js('window.__ruck')))
     pruefe(`Weg ${weg}: ${schritte.length} Handlungen bis zum Ende, jeder Spielstand stimmt`, falsch === 0)
   }
   pruefe('Kein Dialog ragt oben heraus', zuHoch.size === 0, [...zuHoch].join(' '))

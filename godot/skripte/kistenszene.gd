@@ -57,6 +57,22 @@ func bauen(platte: MeshInstance3D, bild: Texture2D) -> void:
 	add_child(_leinwand)
 
 
+## Alle Stoffe einmal winzig zeichnen, solange die Titelkarte steht. Sonst ruckelt es beim ersten Oeffnen.
+func vorwaermen(kamera: Camera3D) -> void:
+	var liste := []
+	for n: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		var k := n.duplicate() as MeshInstance3D
+		k.visible = true
+		kamera.add_child(k)
+		k.transform = Transform3D(Basis().scaled(Vector3.ONE * 0.002), Vector3(0, 0, -1))
+		liste.append(k)
+	for i in 4:
+		await get_tree().process_frame
+	for k: Node in liste:
+		if is_instance_valid(k):
+			k.queue_free()
+
+
 func _farbe(f: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = f
