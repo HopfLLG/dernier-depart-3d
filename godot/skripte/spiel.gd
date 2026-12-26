@@ -93,7 +93,7 @@ func _ready() -> void:
 	ui.menue_auf.connect(func() -> void:
 		if f.is_empty():
 			_karte = true
-			ui.menue(regler))
+			ui.menue(regler, kern.code(e) if im_spiel and not e.flags.is_empty() else ""))
 	ui.gegenstand.connect(func(o: String) -> void:
 		gehalten = "" if gehalten == o else o
 		_zeigen())
@@ -518,7 +518,7 @@ func _schalter(n: String) -> void:
 		_:
 			regler[n] = not regler[n]
 			_regler_neu()
-			ui.menue(regler)
+			ui.menue(regler, kern.code(e) if im_spiel and not e.flags.is_empty() else "")
 
 
 func _regler_neu() -> void:

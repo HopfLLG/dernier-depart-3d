@@ -473,7 +473,7 @@ func ladestand(text: String) -> void:
 		_ladestand.text = text
 
 
-func menue(regler: Dictionary) -> void:
+func menue(regler: Dictionary, code := "") -> void:
 	var v := karte("Menu", 460)
 	_knopf(v, "ruhig", "Mouvement doux: " + ("oui" if regler.ruhig else "non") + ("\nRuhige Bewegung gegen Schwindel" if de else ""), func() -> void: schalter.emit("ruhig"))
 	var z := HBoxContainer.new()
@@ -485,6 +485,9 @@ func menue(regler: Dictionary) -> void:
 		b.disabled = t[0] != "ton" and not regler.ton
 	_knopf(v, "hilfe", "Comment jouer ?" + ("\nWie spielt man?" if de else ""), func() -> void: hilfe())
 	_knopf(v, "zum_titel", "Écran de titre" + ("\nZum Startbild. Der Spielstand bleibt." if de else ""), func() -> void: schalter.emit("titel"))
+	if code != "":
+		_text(v, typo("Votre code : ") + code + ("\nDamit spielt ihr auf einem anderen Gerät weiter." if de else ""), 18)
+	_text(v, "Voix et musique créées par IA" + (" · Stimmen und Musik: KI" if de else ""), 14).add_theme_color_override("font_color", LEISE)
 	_knopf(v, "karte_zu", "Fermer", func() -> void: geschlossen.emit())
 
 

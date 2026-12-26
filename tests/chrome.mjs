@@ -1,7 +1,9 @@
 // Gemeinsames Geruest der Browsertests: kleiner Server, Chrome ohne Fenster, Finger statt Maus.
+// SAFARI=bau/safari nimmt statt Chrome den Browserkern von Safari (siehe safari.swift, nur macOS).
 // BILDER=ordner speichert Bildschirmfotos, GPU=software rechnet ohne Grafikkarte.
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { gzipSync, deflateRawSync, crc32 } from 'node:zlib'
@@ -65,6 +67,7 @@ const server = createServer(async (req, res) => {
     let t = ''; for await (const x of req) t += x
     return server_.an && server_.rpc ? json(200, server_.rpc(u.pathname.slice(13), JSON.parse(t))) : json(503, {})
   }
+  if (u.pathname === '/__datei') { res.writeHead(200); return res.end(readFileSync(server_.datei)) }
   if (u.pathname === '/geheim.zip') {
     if (!marke || u.searchParams.get('token') !== marke) return json(400, {})
     marke = null; res.writeHead(200); return res.end(paket)
@@ -79,22 +82,48 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r))
 export const basis = `http://127.0.0.1:${server.address().port}/`
 
+const SAFARI = process.env.SAFARI
 const profil = mkdtempSync(join(tmpdir(), 'probe-'))
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--no-first-run', '--window-size=1080,810', '--mute-audio', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--autoplay-policy=user-gesture-required', ...(process.env.CI ? ['--no-sandbox'] : []), ...GPU, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+const chrome = SAFARI ? spawn(SAFARI, [], { stdio: ['pipe', 'pipe', 'inherit'] }) : spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--no-first-run', '--window-size=1080,810', '--mute-audio', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--autoplay-policy=user-gesture-required', ...(process.env.CI ? ['--no-sandbox'] : []), ...GPU, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
 process.once('exit', () => { try { chrome.kill() } catch { /* schon beendet */ } })
-const wsUrl = await new Promise((r) => { let s = ''; chrome.stderr.on('data', (d) => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) r(m[0]) }) })
-const seite = (await (await fetch(`http://127.0.0.1:${new URL(wsUrl).port}/json/list`)).json()).find((t) => t.type === 'page')
-const ws = new WebSocket(seite.webSocketDebuggerUrl)
-await new Promise((r) => ws.addEventListener('open', r))
+const wsUrl = SAFARI ? '' : await new Promise((r) => { let s = ''; chrome.stderr.on('data', (d) => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) r(m[0]) }) })
+const seite = SAFARI ? null : (await (await fetch(`http://127.0.0.1:${new URL(wsUrl).port}/json/list`)).json()).find((t) => t.type === 'page')
+const ws = SAFARI ? null : new WebSocket(seite.webSocketDebuggerUrl)
+if (ws) await new Promise((r) => ws.addEventListener('open', r))
 let id = 0; const offen = new Map()
 export const konsole = []
-ws.addEventListener('message', (e) => {
+ws?.addEventListener('message', (e) => {
   const m = JSON.parse(e.data)
   if (m.id) { offen.get(m.id)?.(m); offen.delete(m.id) }
   if (m.method === 'Runtime.exceptionThrown') konsole.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text)
   if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') konsole.push(m.params.args.map((a) => a.value ?? a.description).join(' '))
 })
-export const sende = (method, params = {}) => new Promise((r) => { const n = ++id; offen.set(n, r); ws.send(JSON.stringify({ id: n, method, params })) })
+// Dieselben Aufrufe fuer Safari: Zeile hin, Zeile zurueck. Der Finger wird dort zur Maus.
+const wartend = []
+if (SAFARI) createInterface({ input: chrome.stdout }).on('line', (z) => { if (z.startsWith('konsole ')) { if (/^konsole (error|js)/.test(z)) konsole.push(z.slice(8)) } else wartend.shift()?.(z.slice(3)) })
+const zeile = (z) => new Promise((r) => { wartend.push(r); chrome.stdin.write(z.replaceAll('\n', ' ') + '\n') })
+const zeiger = (art, q) => zeile(`js (() => { const c = document.querySelector('canvas'), e = new ${art === 'pointermove' ? 'PointerEvent' : 'MouseEvent'}('${art}', { pointerType: 'mouse', clientX: ${q.x}, clientY: ${q.y}, button: 0, buttons: ${art === 'mouseup' ? 0 : 1}, bubbles: true, cancelable: true, movementX: ${q.dx ?? 0}, movementY: ${q.dy ?? 0} }); c.dispatchEvent(e) })()`)
+let wo = { x: 0, y: 0 }, anfang = wo
+async function safari(method, w) {
+  if (method === 'Runtime.evaluate') return { result: { result: { value: JSON.parse(await zeile('js ' + w.expression)) } } }
+  if (method === 'Page.navigate') return zeile('lade ' + w.url)
+  if (method === 'Page.captureScreenshot') return { result: { data: JSON.parse(await zeile(`js new Promise((r) => { window.__foto = r })`)).split(',')[1] } }
+  if (method === 'Input.dispatchTouchEvent') {
+    const q = w.touchPoints[0]
+    if (w.type === 'touchStart') { await zeiger('pointermove', { ...q, buttons: 0 }); wo = anfang = q; return zeiger('mousedown', q) }
+    if (w.type === 'touchMove') { const d = { ...q, dx: q.x - wo.x, dy: q.y - wo.y }; wo = q; return zeiger('pointermove', d) }
+    await zeiger('mouseup', wo)
+    // Mit der Maus rollt man Listen am Rad statt durch Ziehen
+    const h = wo.y - anfang.y
+    if (wo.x === anfang.x) for (let i = 0; i < Math.abs(h) / 40; i++) await zeile(`js document.querySelector('canvas').dispatchEvent(new WheelEvent('wheel', { deltaY: ${-Math.sign(h) * 40}, clientX: ${wo.x}, clientY: ${wo.y}, bubbles: true, cancelable: true })) `)
+    return
+  }
+  if (method === 'DOM.getDocument') return { result: { root: { nodeId: 1 } } }
+  if (method === 'DOM.querySelector') return { result: { nodeId: 1 } }
+  if (method === 'DOM.setFileInputFiles') { server_.datei = w.files[0]; return zeile(`js fetch('/__datei').then((a) => a.blob()).then((b) => { const d = new DataTransfer(); d.items.add(new File([b], 'paket.zip')); const i = document.querySelector('#paketwahl input'); i.files = d.files; i.dispatchEvent(new Event('change')) })`) }
+  return {}
+}
+export const sende = (method, params = {}) => SAFARI ? safari(method, params) : new Promise((r) => { const n = ++id; offen.set(n, r); ws.send(JSON.stringify({ id: n, method, params })) })
 export const js = async (x) => (await sende('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.result?.value
 export const p = () => js('window.__probe')
 export async function bis(was, fn, ms = LANGSAM ? 180000 : 60000) {
@@ -142,7 +171,7 @@ await sende('Emulation.setDeviceMetricsOverride', { width: 1080, height: 810, de
 
 export async function ende() {
   pruefe('keine Fehler in der Konsole', konsole.length === 0, konsole.join('\n'))
-  ws.close(); server.close()
+  ws?.close(); server.close(); server.closeAllConnections()
   await new Promise((r) => { chrome.once('exit', r); chrome.kill() })
   rmSync(profil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   console.log(fehler ? `${fehler} Fehler` : 'Alles in Ordnung')

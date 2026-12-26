@@ -19,6 +19,7 @@ GODOT=/Pfad/zu/Godot python3 werkzeuge/bauen.py
 node tests/spiel.mjs       # Demofassung durchspielen
 node tests/technik.mjs     # Technikprobe (?technik)
 node tests/netz.mjs        # langsames Netz, Start ohne Netz
+swiftc -O tests/safari.swift -o bau/safari && SAFARI=bau/safari node tests/spiel.mjs   # im Browserkern von Safari (macOS)
 ```
 
 Mit einem eigenen Paket: `tests/wege.gd` sucht die Handlungen bis zum Ende, `tests/durchspielen.mjs` spielt sie im Browser nach, `tests/vergleich.gd` prüft den Kern gegen eine Referenzdatei. Aufrufe stehen in den Dateien.
