@@ -567,7 +567,8 @@ func _spur(nr: int, o: Dictionary) -> void:
 		ok = a == "juste"
 	v.klang.signal_("richtig" if ok else "hilfe")
 	if ok:
-		t.spuren.append(float(nr))
+		if float(nr) not in t.spuren:  # die Standabfrage kann schneller gewesen sein
+			t.spuren.append(float(nr))
 		v.merken()
 	_runde = {"nr": nr, "ok": ok}
 	zeigen()
@@ -778,7 +779,7 @@ func _process(dt: float) -> void:
 			if k not in a.get("cartes", []):
 				_ruf("carte", {"p_carte": k})
 		for p: float in a.get("pistes", []):
-			if p not in v.st.t.spuren and _runde.get("nr", 0) != int(p):
+			if p not in v.st.t.spuren and _runde.get("nr", 0) != int(p) and not _laeuft:
 				v.st.t.spuren.append(p)
 	if vorher != JSON.stringify([_server, _meldung, _stumm >= 2]) and (v.st.t.teil != "bericht" or _stumm == 2 or _stumm == 0):
 		zeigen()

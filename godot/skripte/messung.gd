@@ -96,4 +96,7 @@ static func grafik() -> Dictionary:
 		"dreiecke": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"aufrufe": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"textur_mb": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1),
+		"knoten": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		"objekte": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		"betriebsmittel": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
 	}
