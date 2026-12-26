@@ -200,7 +200,7 @@ func _stelle(n: String, p: Dictionary) -> void:
 			k = _klotz(Vector3(o.x, o.y, o.z), g, Color(0.60, 0.53, 0.42), an)
 		# An der Wand ragt das Schild in den Raum, sonst verschwindet es halb im Putz
 		var r := raum_bei(Vector2(o.x, o.z))
-		var frei := Vector3(clampf(o.x, r.x0 + 0.8, r.x1 - 0.8) - o.x, 0, clampf(o.z, r.z0 + 0.8, r.z1 - 0.8) - o.z)
+		var frei := Vector3(clampf(o.x, r.x0 + 1.1, r.x1 - 1.1) - o.x, 0, clampf(o.z, r.z0 + 1.1, r.z1 - 1.1) - o.z)
 		var l := _schild(p.nom.fr, Vector3(0, g.y / 2 + 0.2, 0) + frei, 26)
 		l.visibility_range_begin = 0.9
 		l.visibility_range_end = 4.2  # nur in der Naehe, sonst steht der ganze Raum voller Woerter

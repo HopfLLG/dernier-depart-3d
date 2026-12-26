@@ -16,6 +16,7 @@ const STIMMEN := "stimmen"
 const VORSPANN := "vorspann"
 const NAMEN := {"vorspann": "Prologue", "stimmen": "Voix"}
 const NAH := 1.9
+const BILD_MAX := 1100  ## laengere Seite der Bilder aus dem Paket, spart Texturspeicher
 ## Knoten bzw. Merker, bei denen die Kiste aufgeht: [Merker, Knoten] je Stufe
 const KISTE := {"zu": "visseuse_donnee", "rolle": "ouverture", "auf": "decouverte", "offen": "bords"}
 const SUCHZEIT := 75.0  ## Bei Suchaufgaben erscheint die Raute erst nach einer Weile
@@ -53,6 +54,7 @@ var klang: Node
 var _gesagt := ""
 var _signalpause := 0.0  ## kurz nach einem Signal wartet die Stimme
 var _ladetext := ""
+var _neu_wartet := false
 var _tuerstand := []
 var _nur_stimmen := false
 var vorspann: Node3D
@@ -133,6 +135,7 @@ func _ready() -> void:
 		demo = true
 		_laden(FileAccess.get_file_as_bytes("res://demo/drehbuch.json"), {}))
 	if OS.has_feature("web"):
+		_ohne_netz()
 		var suche := str(JavaScriptBridge.eval("location.search", true))
 		_probe = suche.contains("probe")
 		if suche.contains("suche="):
@@ -142,6 +145,12 @@ func _ready() -> void:
 		_paket()
 	else:
 		_code_karte()
+
+
+## Sobald das Spiel laeuft, legt der Browser einen Vorrat fuer den Start ohne Netz an
+func _ohne_netz() -> void:
+	await get_tree().create_timer(12.0).timeout
+	JavaScriptBridge.eval("if ('serviceWorker' in navigator) navigator.serviceWorker.register('ohnenetz.js').catch(() => {})", true)
 
 
 # --- Paket ---
@@ -172,15 +181,23 @@ func _stimmen_laden(code: String) -> String:
 		_ladetext = "%s : 0 %%" % NAMEN[n]
 		if not im_spiel and not vorspann:
 			_titel()
-		var y: String = await pakete.mit_code(n, code)
+		var y: String = await pakete.mit_geduld(n, code)
 		_ladetext = ""
 		if y == "" and n == VORSPANN:
 			_vorspann_oeffnen()
+			if _neu_wartet:
+				_neu_wartet = false
+				_neu()
 		elif y == "":
 			klang.stimmen_oeffnen("user://%s.zip" % STIMMEN)
 		else:
 			print("%s: %s" % [n, y])
-			_fehlt[n] = true
+			if n == VORSPANN and _neu_wartet:
+				# lieber ohne Vorspann spielen als gar nicht
+				_neu_wartet = false
+				_spielen(kern.neu())
+			if pakete.endgueltig:
+				_fehlt[n] = true
 			if n == STIMMEN:
 				x = y
 	if vorspann:
@@ -261,6 +278,9 @@ func _laden(roh: PackedByteArray, dateien: Dictionary) -> void:
 		if n.ends_with(".webp"):
 			var b := Image.new()
 			if b.load_webp_from_buffer(dateien[n]) == OK:
+				var gross := maxi(b.get_width(), b.get_height())
+				if gross > BILD_MAX:
+					b.resize(b.get_width() * BILD_MAX / gross, b.get_height() * BILD_MAX / gross, Image.INTERPOLATE_LANCZOS)
 				b.generate_mipmaps()
 				ui.bilder[n.get_file().get_basename()] = ImageTexture.create_from_image(b)
 	for alt: Node in [welt, spieler, _kreis]:
@@ -330,6 +350,11 @@ func _titel(hinweis := "") -> void:
 
 ## Neue Ermittlung: erst der Vorspann, wenn sein Paket da ist
 func _neu() -> void:
+	if not demo and _vorspann_daten.is_empty() and _ladetext.begins_with(NAMEN[VORSPANN]):
+		_neu_wartet = true  # es geht los, sobald er da ist
+		_titel("Encore un instant : le prologue arrive.\nEinen Moment noch, der Vorspann wird geladen.")
+		return
+	_neu_wartet = false
 	if demo or _vorspann_daten.is_empty():
 		_spielen(kern.neu())
 	elif Auftakt.gibt_es():

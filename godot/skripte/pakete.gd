@@ -9,6 +9,7 @@ const Speicher := preload("res://skripte/speicher.gd")
 var basis := ""
 var konfig := {}
 var _laufend: HTTPRequest
+var endgueltig := false  ## der letzte Fehler lag nicht am Netz, Wiederholen hilft nicht
 
 
 func _process(_d: float) -> void:
@@ -34,7 +35,7 @@ func server_da() -> bool:
 
 func _holen(url: String, kopf := PackedStringArray(), methode := HTTPClient.METHOD_GET, daten := "") -> Dictionary:
 	var h := HTTPRequest.new()
-	h.timeout = 90
+	h.timeout = 420 if methode == HTTPClient.METHOD_GET else 45  # im Schulnetz laden viele Geraete gleichzeitig
 	add_child(h)
 	if h.request(url, kopf, methode, daten) != OK:
 		h.queue_free()
@@ -97,6 +98,17 @@ func paket_da(name_: String) -> bool:
 	return _vorhanden(name_ + ".zip")
 
 
+## Wie mit_code, bei Netzfehlern bis zu dreimal
+func mit_geduld(name_: String, code: String) -> String:
+	var x := ""
+	for i in 3:
+		x = await mit_code(name_, code)
+		if x == "" or endgueltig:
+			break
+		await get_tree().create_timer(3.0 * (i + 1)).timeout
+	return x
+
+
 ## Geschuetztes Paket: Code pruefen lassen, kurzlebigen Link holen, laden. Ergebnis: "" oder Fehlertext
 func mit_code(name_: String, code: String) -> String:
 	var schluessel := str(konfig.get("supabase_key", ""))
@@ -104,19 +116,20 @@ func mit_code(name_: String, code: String) -> String:
 		PackedStringArray(["Content-Type: application/json", "apikey: " + schluessel]),
 		HTTPClient.METHOD_POST, JSON.stringify({"code": code, "paket": name_}))
 	var w = JSON.parse_string(a.inhalt.get_string_from_utf8()) if a.code else null
+	endgueltig = a.code in [403, 404, 429, 500]
 	if a.code == 403:
 		return "Dieser Code stimmt nicht."
 	if a.code == 429:
 		return "Zu viele Versuche. Bitte ein paar Minuten warten."
 	if a.code == 404:
-		return "Der Code stimmt, aber der Paketeintrag fehlt auf dem Server (eintrag.sql ausführen)."
+		return "Der Code stimmt, aber der Paketeintrag fehlt auf dem Server (eintrag_alles.sql ausführen)."
 	if a.code == 500:
-		return "Der Server findet die Paketdatei nicht (drehbuch.zip im Bucket „pakete“?)."
+		return "Der Server findet die Paketdatei nicht (%s.zip im Bucket „pakete“?)." % name_
 	if a.code != 200 or not w is Dictionary or not w.has("url"):
 		return "Der Server antwortet nicht. Bitte später noch einmal versuchen."
 	var d := await _holen(str(w.url))
 	if d.code == 200 and summe(d.inhalt) != str(w.sha256):
-		return "Paketdatei und Eintrag passen nicht zusammen. Bitte drehbuch.zip und eintrag.sql aus demselben Stand hochladen."
+		return "Paketdatei und Eintrag passen nicht zusammen. Bitte %s.zip und eintrag_alles.sql aus demselben Stand hochladen." % name_
 	if d.code != 200:
 		return "Das Paket konnte nicht vollständig geladen werden. Bitte noch einmal versuchen."
 	if not _ablegen(name_ + ".zip", d.inhalt, str(w.sha256)):

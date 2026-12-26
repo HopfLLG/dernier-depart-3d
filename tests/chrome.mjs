@@ -37,7 +37,7 @@ const GODOT_ = join(WEB, '..', '..', 'godot'), DEMO = readFileSync(join(GODOT_, 
 const schluessel = (q, t) => { let h = 0x811c9dc5; for (const c of `${q}|${t.replace(/\{([^|}]+)\|[^}]+\}/g, '$1')}`) h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0') }
 const saetze = (x) => x && typeof x === 'object' ? [...('qui' in x && 'fr' in x ? [schluessel(x.qui, x.fr)] : []), ...Object.values(x).flatMap(saetze)] : []
 const reden = [...new Set(saetze(JSON.parse(DEMO)))], stueck = readFileSync(join(GODOT_, 'ton', 'musik.mp3')).subarray(0, 21000)
-const PAKETE = {
+export const PAKETE = {
   testpaket: zip({ 'texte.json': JSON.stringify({ saetze: ['Demotext aus dem Paket.'] }) }),
   drehbuch: zip({ 'drehbuch.json': DEMO }),
   stimmen: zip({ 'lippen.json': JSON.stringify(Object.fromEntries(reden.map((k) => [k, '0369'.repeat(18)]))), ...Object.fromEntries(reden.map((k) => [k + '.mp3', stueck])) }),
@@ -48,12 +48,15 @@ let marke = null
 const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png' }
 const server = createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); server_.geholt.push(u.pathname)
+  if (server_.weg) return req.socket.destroy()
   const json = (s, w) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(w)) }
   if (u.pathname === '/functions/v1/paket') {
     let t = ''; for await (const x of req) t += x
     if (!server_.an) return json(503, {})
     const w = JSON.parse(t); if (w.code !== CODE) return json(403, {})
     if (server_.ohne?.includes(w.paket) || !PAKETE[w.paket]) return json(404, {})
+    if (server_.bremse?.[w.paket]) await new Promise((r) => setTimeout(r, server_.bremse[w.paket]))
+    if (server_.stoerung?.[w.paket] > 0 && server_.stoerung[w.paket]--) return json(502, {})
     paket = PAKETE[w.paket]; server_.pakete.push(w.paket)
     marke = Math.random().toString(36).slice(2)
     return json(200, { url: `${basis}geheim.zip?token=${marke}`, sha256: createHash('sha256').update(paket).digest('hex') })

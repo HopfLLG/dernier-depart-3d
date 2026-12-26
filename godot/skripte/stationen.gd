@@ -14,6 +14,7 @@ var _wahl := {}         ## halb fertiger Bericht
 var _runde := {}        ## Antwort auf die laufende Spur: {ok}
 var _server := {}
 var _meldung := ""
+var _stumm := 0  ## so viele Abfragen in Folge ohne Antwort
 var _abfrage := 0.0
 var _laeuft := false
 var _code := ""
@@ -318,6 +319,9 @@ func _zeugen() -> void:
 	elif t.teil == "fragen":
 		titel = {"fr": x.zeugen.fr + "   " + str(x.zeuge_n.fr) % (t.rang + 1), "de": str(x.zeugen.de) + "   " + str(x.zeuge_n.de) % (t.rang + 1)}
 	var l: VBoxContainer = v.tafel_neu("zeugen_%s_%d" % [t.teil, t.rang], titel)
+	if t.klasse and _stumm >= 2 and t.teil in ["warten", "leiste", "spuren", "bericht"]:
+		v.ui._zeile(l, v.ui._beide(x.kein_netz), 18, v.ui.ORANGE)
+		_knopf(l, "ohne_klasse", x.allein, _ohne_klasse)
 	match t.teil:
 		"intro":
 			_knopf(l, "los", x.los, func() -> void: _teil("modus" if v.d.klasse.url != "" else "fragen", d.saetze.debut[1] if v.d.klasse.url != "" else d.saetze.dossier))
@@ -368,6 +372,22 @@ func _teil(neu: String, satz: Variant = null) -> void:
 	if satz != null:
 		_sag(satz if satz is Array else [satz])
 	zeigen()
+
+
+## Der Server bleibt weg: mit dem weitermachen, was schon da ist, sonst alle vier Zeugen selbst befragen
+func _ohne_klasse() -> void:
+	var t: Dictionary = v.st.t
+	var da := _karten()
+	var wer := {}
+	for c: Dictionary in da:
+		wer[c.temoin] = true
+	if t.teil == "warten" or wer.size() < 2:
+		_allein()
+		return
+	t.karten = da.map(func(c: Dictionary) -> String: return c.id)
+	t.klasse = false
+	_meldung = ""
+	_teil(t.teil)
 
 
 func _allein() -> void:
@@ -730,7 +750,7 @@ func _ruf(was: String, mit := {}) -> Variant:
 		if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200:
 			aus = JSON.parse_string(r[3].get_string_from_utf8())
 			if aus == null:
-				aus = {}
+				aus = {} if was == "etat" else ""
 	h.queue_free()
 	return aus
 
@@ -745,10 +765,12 @@ func _process(dt: float) -> void:
 	var a = await _ruf("etat")
 	if v.st.szene != "zeugen":
 		return
-	var vorher := JSON.stringify([_server, _meldung])
+	var vorher := JSON.stringify([_server, _meldung, _stumm >= 2])
 	if a == null:
+		_stumm += 1
 		_meldung = v.ui._beide(v.d.text.netz_wartet)
 	else:
+		_stumm = 0
 		_server = a
 		_meldung = ""
 		# Notizen, die beim Notieren nicht angekommen sind, nachreichen
@@ -758,5 +780,5 @@ func _process(dt: float) -> void:
 		for p: float in a.get("pistes", []):
 			if p not in v.st.t.spuren and _runde.get("nr", 0) != int(p):
 				v.st.t.spuren.append(p)
-	if vorher != JSON.stringify([_server, _meldung]) and v.st.t.teil != "bericht":
+	if vorher != JSON.stringify([_server, _meldung, _stumm >= 2]) and (v.st.t.teil != "bericht" or _stumm == 2 or _stumm == 0):
 		zeigen()

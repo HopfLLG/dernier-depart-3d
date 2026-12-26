@@ -24,7 +24,7 @@ vec3 farbe(vec2 uv, vec2 uv2, vec4 ton, float blick, out float glanz) {
 """
 const KOPF := """
 uniform sampler2DArray flaechen : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D licht : filter_linear_mipmap, repeat_disable;
+uniform sampler2D licht : filter_linear, repeat_disable;  // weich genug ohne Mipmaps
 """
 
 static var _flaechen: Texture2DArray

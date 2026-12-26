@@ -43,6 +43,12 @@ konfig["kapitel"]["kapitel2"] = {"sha256": hashlib.sha256(daten).hexdigest(), "g
 json.dump(konfig, open(os.path.join(WEB, "konfig.json"), "w"))
 open(os.path.join(WEB, ".nojekyll"), "w").close()
 
+# Vorrat fuer den Start ohne Netz
+vorrat = [n for n in sorted(os.listdir(WEB)) if n not in (".nojekyll", "kapitel2.pck")]
+fassung = hashlib.sha256(b"".join(open(os.path.join(WEB, n), "rb").read() for n in vorrat)).hexdigest()[:16]
+sw = open(os.path.join(WURZEL, "werkzeuge", "ohnenetz.js")).read().replace("%FASSUNG%", fassung).replace("%DATEIEN%", json.dumps(["./"] + vorrat))
+open(os.path.join(WEB, "ohnenetz.js"), "w").write(sw)
+
 start = 0
 for n in sorted(os.listdir(WEB)):
     d = open(os.path.join(WEB, n), "rb").read()

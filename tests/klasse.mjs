@@ -39,7 +39,15 @@ await ablauf(async () => {
   await tippe('zu_spuren'); for (const x of T.spuren) { await tippe('spur_' + x.bonne); await tippe('spur_weiter') }
   const m = Object.values(T.karten).filter((k) => k.temoin === ich)[0].id, f = Object.values(T.karten).filter((k) => k.temoin === andere)[0].id
   await tippe('verdacht_' + T.vermutungen[1].id); await tippe('karte_' + m); await tippe('karte_' + f); await tippe('form_0'); await tippe('offen_' + T.unbekannt[1].id)
+  // Server weg: Weitermachen auf eigene Faust wird angeboten und verschwindet wieder
+  server_.an = false; await bis('Ausweg', (w) => w.knoepfe.ohne_klasse, 20000); await bild('k-ausfall'); server_.an = true; await bis('Server wieder da', (w) => !w.knoepfe.ohne_klasse, 20000); pruefe('Ausweg bei Serverausfall kommt und geht', true)
   server_.an = false; await tippe('senden'); await pause(700); pruefe('Ohne Netz bleibt der Bericht stehen', (await p()).vorspann.t.teil === 'bericht'); server_.an = true
   await tippe('senden'); await auf('Ende', (x) => x.t.teil === 'ende'); await bild('k-ende')
   pruefe('Bericht kommt beim Server an', s.bericht?.p_carte1 === m && s.bericht?.p_carte2 === f && s.bericht?.p_session === '4711')
+  // Zweiter Durchgang: Ausfall in der Teamphase, alleine zu Ende
+  await befehl({ klasse: basis.slice(0, -1), vorspann: { szene: 'zeugen', station: D.schule.tisch, gesehen: [], t: { teil: 'leiste', klasse: true, sitzung: '4711', team: 'Monet', rolle: ich, rang: 0, fragen: [], karten: Object.values(T.karten).filter((k) => k.temoin === ich).map((k) => k.id), spuren: [] } } })
+  await bis('Teamkarten', (w) => w.vorspann?.t?.teil === 'leiste' && w.vorspann.tafel); await pause(5000); server_.an = false
+  await tippe('ohne_klasse'); await pause(500); const z = (await p()).vorspann.t; pruefe('Nach dem Ausfall geht es mit den Teamkarten allein weiter', !z.klasse && z.teil === 'leiste' && z.karten.some((k) => T.karten[k].temoin === andere))
+  await tippe('zu_spuren'); for (const x of T.spuren) { await tippe('spur_' + x.bonne); await tippe('spur_weiter') }
+  pruefe('Spuren lassen sich ohne Server lösen', (await p()).vorspann.t.teil === 'bericht')
 })
