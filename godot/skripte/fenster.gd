@@ -475,7 +475,7 @@ func ladestand(text: String) -> void:
 
 func menue(regler: Dictionary, code := "") -> void:
 	var v := karte("Menu", 460)
-	_knopf(v, "ruhig", "Mouvement doux: " + ("oui" if regler.ruhig else "non") + ("\nRuhige Bewegung gegen Schwindel" if de else ""), func() -> void: schalter.emit("ruhig"))
+	_knopf(v, "ruhig", "Mouvement doux" + FEST + ": " + ("oui" if regler.ruhig else "non") + ("\nRuhige Bewegung gegen Schwindel" if de else ""), func() -> void: schalter.emit("ruhig"))
 	var z := HBoxContainer.new()
 	z.add_theme_constant_override("separation", 8)
 	v.add_child(z)

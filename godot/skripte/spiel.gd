@@ -303,6 +303,7 @@ func _laden(roh: PackedByteArray, dateien: Dictionary) -> void:
 	spieler.schritt.connect(func() -> void: _schritte.pick_random().play())
 	spieler.angekommen.connect(_angekommen)
 	spieler.sanft = regler.ruhig
+	welt.stimmung.ruhig(regler.ruhig)
 	_kreis_bauen()
 	e = kern.neu()
 	_ort_setzen()
@@ -533,6 +534,7 @@ func _regler_neu() -> void:
 	Speicher.schreiben("regler", regler)
 	ui.de = regler.de
 	spieler.sanft = regler.ruhig
+	welt.stimmung.ruhig(regler.ruhig)
 	klang.stellen(regler)
 	if vorspann:
 		vorspann.auffrischen()

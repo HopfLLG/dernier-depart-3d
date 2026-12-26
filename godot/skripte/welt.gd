@@ -15,6 +15,7 @@ var _raute: MeshInstance3D
 var _ziel := ""
 var _stoffe := {}
 var _modelle := Raummodelle.new()
+var stimmung := preload("res://skripte/stimmung.gd").new()
 var _waende := []   ## Bilder aus dem Paket: [Ort, Netz, Textur]
 var kiste: Node3D
 var _schoen := {}  ## Raeume mit Modell
@@ -29,6 +30,7 @@ func bauen(drehbuch: Dictionary, bilder := {}) -> void:
 			_schoen[r.lieu] = true
 			_modelle.dazu(r)
 	_modelle.tueren_haengen(_d)
+	stimmung.bauen(_modelle.raeume)
 	for w: Dictionary in _d.get("wandbilder", []):
 		_wandbild(w, bilder)
 	for i: int in _d.raeume.size():
