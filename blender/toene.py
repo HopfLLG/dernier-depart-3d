@@ -80,4 +80,7 @@ signal("hilfe", [(klang(440, 0.4, 1, 0.01, 0.88), 0), (klang(392, 0.5, 0.7, 0.01
 def strich(d): n = int(d * R); return rauschen(d, 1800, 6500, 0.4) * np.sin(np.linspace(0, math.pi, n)) ** 0.7 * 0.25
 signal("notiz", [(strich(0.14), 0), (strich(0.09), 0.17), (strich(0.20), 0.28)], 0.55, 0.35)
 signal("nehmen", [(klang(520, 0.25), 0), (klang(780, 0.35, 0.8), 0.07), (tick(1500, 0.8), 0)], 0.45, 0.35)
+# Akkuschrauber: vier kurze Laeufe
+def motor(d): t = np.arange(int(d * R)) / R; f = 210 + 190 * np.minimum(1, t / 0.08); p = 2 * np.pi * np.cumsum(f) / R; return (np.sign(np.sin(p)) * 0.25 + np.sin(2 * p) * 0.4 + 0.25 * r.standard_normal(len(t))) * np.minimum(1, np.minimum(t, d - t) / 0.03)
+signal("schrauber", [(motor(0.24), 0.05), (motor(0.24), 0.38), (motor(0.24), 0.70), (motor(0.26), 1.02)], 1.35, 0.3)
 print("Toene fertig")

@@ -12,6 +12,8 @@ const Klang := preload("res://skripte/klang.gd")
 const PAKET := "drehbuch"
 const STIMMEN := "stimmen"
 const NAH := 1.9
+## Knoten bzw. Merker, bei denen die Kiste aufgeht: [Merker, Knoten] je Stufe
+const KISTE := {"zu": "visseuse_donnee", "rolle": "ouverture", "auf": "decouverte", "offen": "bords"}
 const SUCHZEIT := 75.0  ## Bei Suchaufgaben erscheint die Raute erst nach einer Weile
 
 var kern: RefCounted
@@ -227,6 +229,9 @@ func _laden(roh: PackedByteArray, dateien: Dictionary) -> void:
 	welt = Welt.new()
 	add_child(welt)
 	welt.bauen(kern.d, ui.bilder)
+	var auf: Dictionary = kern.d.noeuds.get(KISTE.rolle, {})
+	if auf.has("blick"):
+		welt.kiste_bauen(Vector2(auf.blick.nach_x, auf.blick.nach_z))
 	gitter = Gitter.new(kern.d)
 	spieler = Spieler.new()
 	spieler.wege = gitter
@@ -293,6 +298,7 @@ func _spielen(stand: Dictionary) -> void:
 	ui.karte_weg()
 	_ort_setzen()
 	_welt_neu()
+	_kiste(true)
 	Speicher.schreiben(_merkname(), e)
 	_zeigen()
 	if e.flags.is_empty():
@@ -559,6 +565,19 @@ func _toene(liste: Array) -> Dictionary:
 	return aus
 
 
+func _kiste(sofort := false) -> void:
+	if not welt.kiste:
+		return
+	var s := 0
+	if KISTE.offen in e.flags and f.get("knoten") != KISTE.rolle:
+		s = 3
+	elif KISTE.zu in e.flags:
+		s = 1 if f.get("knoten") == KISTE.rolle and not _letzte() else 2
+	if s == 1 and welt.kiste.stufe == 0 and not sofort:
+		klang.signal_("schrauber")
+	welt.kiste.zeigen(s, sofort)
+
+
 func _signal(n: String) -> void:
 	klang.signal_(n)
 	_signalpause = 0.5
@@ -588,6 +607,7 @@ func _zeigen() -> void:
 	if not im_spiel:
 		return
 	spieler.gesperrt = _karte or not f.is_empty()
+	_kiste()
 	var z: Dictionary = kern.ziel(e)
 	_raum = welt.raum_bei(spieler.ort).nom
 	ui.kopf(_raum, Kern.uhr(e.minutes), Fenster.klar(z.fr) + ("\n" + str(z.de) if regler.de else "") if f.is_empty() else "", e.notes.size(), _neue_notiz)
@@ -639,7 +659,7 @@ func _zeigen() -> void:
 		_signalpause = 0.0
 		welt.spricht(l.qui, 0.6 + 0.055 * str(l.fr).length())
 		var wo: Vector2 = welt.sprecher(spieler.ort)
-		if wo != Vector2.INF and spieler.pfad.is_empty() and not (f.knoten != null and kern.d.noeuds[f.knoten].has("blick")):
+		if wo != Vector2.INF and spieler.pfad.is_empty() and f.knoten != KISTE.auf and not (f.knoten != null and kern.d.noeuds[f.knoten].has("blick")):
 			spieler.schaue(wo)
 	_blick_heben.call_deferred()
 
@@ -660,6 +680,7 @@ func _process(dt: float) -> void:
 		return
 	if im_spiel:
 		klang.raum(welt.raum_bei(spieler.ort).lieu)
+		welt.sicht(spieler.ort, _tuerstand)
 		if klang.spricht():
 			welt.mund(klang.mund())
 		elif not f.is_empty() and klang.stimmen != null:

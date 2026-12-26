@@ -30,6 +30,7 @@ uniform sampler2D licht : filter_linear_mipmap, repeat_disable;
 static var _flaechen: Texture2DArray
 var tueren := {}  ## Tuername -> Array von Fluegeln
 var _shader := {}
+var raeume := {}  ## lieu -> Szene
 
 
 static func gibt_es(lieu: String) -> bool:
@@ -97,6 +98,7 @@ func dazu(r: Dictionary) -> void:
 	var licht: Texture2D = load(ORDNER + r.lieu + "_licht.png")
 	var szene: Node3D = load(ORDNER + r.lieu + ".glb").instantiate()
 	add_child(szene)
+	raeume[r.lieu] = szene
 	var stoff := _stoff(licht, false)
 	for n: MeshInstance3D in szene.find_children("*", "MeshInstance3D", true, false):
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -73,7 +73,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r))
 export const basis = `http://127.0.0.1:${server.address().port}/`
 
 const profil = mkdtempSync(join(tmpdir(), 'probe-'))
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--no-first-run', '--window-size=1080,810', '--mute-audio', '--autoplay-policy=user-gesture-required', ...(process.env.CI ? ['--no-sandbox'] : []), ...GPU, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--no-first-run', '--window-size=1080,810', '--mute-audio', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--autoplay-policy=user-gesture-required', ...(process.env.CI ? ['--no-sandbox'] : []), ...GPU, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
 process.once('exit', () => { try { chrome.kill() } catch { /* schon beendet */ } })
 const wsUrl = await new Promise((r) => { let s = ''; chrome.stderr.on('data', (d) => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) r(m[0]) }) })
 const seite = (await (await fetch(`http://127.0.0.1:${new URL(wsUrl).port}/json/list`)).json()).find((t) => t.type === 'page')

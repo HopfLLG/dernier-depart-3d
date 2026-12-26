@@ -132,6 +132,10 @@ func ort() -> Vector2:
 	return Vector2(position.x, position.z)
 
 
+func welt_ort() -> Vector2:
+	return Vector2(global_position.x, global_position.z)
+
+
 func bewegung(name_: String) -> void:
 	if _spieler.current_animation != name_:
 		_spieler.play(name_, 0.3)

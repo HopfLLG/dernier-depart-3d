@@ -4,6 +4,7 @@ extends Node3D
 
 const Figur := preload("res://skripte/figur.gd")
 const Raummodelle := preload("res://skripte/raummodelle.gd")
+const Kistenszene := preload("res://skripte/kistenszene.gd")
 const TUERHOEHE := 2.25
 
 var figuren := {}  ## Stelle -> Figur
@@ -14,6 +15,8 @@ var _raute: MeshInstance3D
 var _ziel := ""
 var _stoffe := {}
 var _modelle := Raummodelle.new()
+var _waende := []   ## Bilder aus dem Paket: [Ort, Netz, Textur]
+var kiste: Node3D
 var _schoen := {}  ## Raeume mit Modell
 
 
@@ -223,6 +226,22 @@ func _wandbild(w: Dictionary, bilder: Dictionary) -> void:
 	n.position = Vector3(w.x, w.y, w.z)
 	n.rotation.y = PI / 2 - deg_to_rad(w.dir)
 	add_child(n)
+	_waende.append([Vector2(w.x, w.z), n, bilder[f.src]])
+
+
+## Die Kiste, auf die der Blickpunkt eines Dialogs zeigt, kann aufgehen
+func kiste_bauen(nah: Vector2) -> void:
+	if _waende.is_empty() or kiste:
+		return
+	var w: Array = _waende[0]
+	for x: Array in _waende:
+		if x[0].distance_to(nah) < w[0].distance_to(nah):
+			w = x
+	kiste = Kistenszene.new()
+	add_child(kiste)
+	kiste.global_transform = w[1].global_transform
+	kiste.translate_object_local(Vector3(-0.17, 0, 0) if w[1].global_basis.z.x < 0 else Vector3(0.17, 0, 0))
+	kiste.bauen(w[1], w[2])
 
 
 func auffrischen(sichtbar: Array, offen: Array) -> void:
@@ -231,6 +250,32 @@ func auffrischen(sichtbar: Array, offen: Array) -> void:
 	for n: String in _tueren:
 		_schalten(_tueren[n], n not in offen)
 		_modelle.tuer(n, n in offen)
+
+
+## Nur zeichnen, was von hier aus zu sehen sein kann: der eigene Raum, der Flur, Raeume hinter offenen Tueren
+func sicht(von: Vector2, offen: Array) -> void:
+	var hier: String = raum_bei(von).lieu
+	var flur: String = _d.raeume[0].lieu
+	var da := {hier: true}
+	var tuer_hier = _d.tueren.get(hier)
+	if hier == flur or tuer_hier == null or hier in offen:
+		da[flur] = true
+		for n: String in offen:
+			var t: Dictionary = _d.tueren[n]
+			var weit := 26.0 if hier == flur else 7.0
+			if (hier == flur and von.distance_to(Vector2(t.x, t.z)) < weit) or (tuer_hier != null and Vector2(tuer_hier.x, tuer_hier.z).distance_to(Vector2(t.x, t.z)) < weit):
+				da[_raum_zur_tuer(n)] = true
+	for r: String in _modelle.raeume:
+		_modelle.raeume[r].visible = da.has(r)
+	for n: String in figuren:
+		figuren[n].visible = da.has(raum_bei(figuren[n].welt_ort()).lieu)
+
+
+func _raum_zur_tuer(n: String) -> String:
+	for r: Dictionary in _d.raeume:
+		if r.lieu == n:
+			return n
+	return _d.raeume[0].lieu
 
 
 func _schalten(k: StaticBody3D, an: bool) -> void:
@@ -260,8 +305,8 @@ func spricht(wer: String, dauer := 0.0) -> void:
 ## Wo die Person steht, die gerade spricht. INF: niemand in der Naehe
 func sprecher(von: Vector2) -> Vector2:
 	for n: String in figuren:
-		if figuren[n].spricht and figuren[n].ort().distance_to(von) < 5.0:
-			return figuren[n].ort()
+		if figuren[n].spricht and figuren[n].welt_ort().distance_to(von) < 5.0:
+			return figuren[n].welt_ort()
 	return Vector2.INF
 
 

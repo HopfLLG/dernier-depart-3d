@@ -3,7 +3,7 @@ extends Node
 ## Im Web spielt Godot jeden Ton als Ganzes ab. Die Mundbewegung kommt deshalb aus vorab gerechneten Werten.
 
 const ORT := "res://ton/ort_%s.wav"
-const SIGNALE := {"klick": -14.0, "richtig": -9.0, "hilfe": -9.0, "notiz": -7.0, "nehmen": -9.0, "tuer": -8.0}
+const SIGNALE := {"klick": -14.0, "richtig": -9.0, "hilfe": -9.0, "notiz": -7.0, "nehmen": -9.0, "tuer": -8.0, "schrauber": -14.0}
 const RAUM_LAUT := {"couloir": -25.0, "atelier": -23.0, "surveillance": -27.0, "nord": -24.0, "quai": -21.0, "transport": -24.0}
 const MUSIK := -21.0
 const MUSIK_LEISE := -31.0
