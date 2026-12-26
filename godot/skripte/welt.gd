@@ -181,7 +181,6 @@ func _stelle(n: String, p: Dictionary) -> void:
 		f.position = Vector3(0, -0.9, 0)
 		var a := deg_to_rad(o.get("dir", 0))
 		f.ruhe = atan2(cos(a), sin(a))
-		f.farbe = Color.from_string(str(_d.personen[wer].get("farbe", "")), Color.GRAY)
 		k.add_child(f)
 		figuren[n] = f
 		k.add_child(_schild(str(p.nom.fr).get_slice(",", 0), Vector3(0, 1.08, 0)))
