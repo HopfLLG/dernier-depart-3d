@@ -262,13 +262,18 @@ func sicht(von: Vector2, offen: Array) -> void:
 		da[flur] = true
 		for n: String in offen:
 			var t: Dictionary = _d.tueren[n]
-			var weit := 26.0 if hier == flur else 7.0
+			var weit := 20.0 if hier == flur else 7.0
+			if t.largeur > 2.5 and (hier == flur or von.distance_to(Vector2(tuer_hier.x, tuer_hier.z)) < 2.5):
+				weit = 99.0  # das grosse Tor am Ende sieht man durch den ganzen Flur
 			if (hier == flur and von.distance_to(Vector2(t.x, t.z)) < weit) or (tuer_hier != null and Vector2(tuer_hier.x, tuer_hier.z).distance_to(Vector2(t.x, t.z)) < weit):
 				da[_raum_zur_tuer(n)] = true
 	for r: String in _modelle.raeume:
 		_modelle.raeume[r].visible = da.has(r)
 	for n: String in figuren:
-		figuren[n].visible = da.has(raum_bei(figuren[n].welt_ort()).lieu)
+		var o: Vector2 = figuren[n].welt_ort()
+		figuren[n].visible = da.has(raum_bei(o).lieu) and von.distance_to(o) < 30.0
+	for w: Array in _waende:
+		w[1].visible = da.has(raum_bei(w[0]).lieu)
 
 
 func _raum_zur_tuer(n: String) -> String:

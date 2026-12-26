@@ -102,7 +102,7 @@ func _ready() -> void:
 		if _vorspann_offen():
 			_vorspann_an(true)
 		else:
-			_spielen(_gespeichert()))
+			_spielen(_gespeichert(), true))
 	ui.ueberspringen.connect(func() -> void:
 		_passer = ""
 		_karte = true
@@ -179,7 +179,7 @@ func _stimmen_laden(code: String) -> String:
 		if pakete.paket_da(n):
 			continue
 		_ladetext = "%s : 0 %%" % NAMEN[n]
-		if not im_spiel and not vorspann:
+		if not im_spiel and not vorspann and not auftakt:
 			_titel()
 		var y: String = await pakete.mit_geduld(n, code)
 		_ladetext = ""
@@ -337,7 +337,9 @@ func _merkname() -> String:
 
 func _gespeichert() -> Variant:
 	var w := Speicher.lesen(_merkname())
-	return kern.aus_speicher(w) if not w.is_empty() and not w.get("flags", []).is_empty() else null
+	# Ein leerer Stand zaehlt nur, wenn davor schon der Vorspann gespielt wurde
+	var leer: bool = w.is_empty() or (w.get("flags", []).is_empty() and (demo or _vorspann_daten.is_empty()))
+	return null if leer else kern.aus_speicher(w)
 
 
 func _titel(hinweis := "") -> void:
@@ -455,7 +457,7 @@ func _bilanz() -> String:
 	return "%d min · %d aide%s" % [m, _hilfen, "" if _hilfen == 1 else "s"]
 
 
-func _spielen(stand: Dictionary) -> void:
+func _spielen(stand: Dictionary, geht_weiter := false) -> void:
 	e = stand
 	f = {}
 	gehalten = ""
@@ -463,6 +465,10 @@ func _spielen(stand: Dictionary) -> void:
 	_karte = false
 	_beginn = Time.get_ticks_msec()
 	_hilfen = 0
+	var b := Speicher.lesen("bilanz") if geht_weiter else {}
+	if b.get("kapitel") == kern.kapitel(e):
+		_beginn -= int(b.dauer)
+		_hilfen = int(b.hilfen)
 	ui.karte_weg()
 	_ort_setzen()
 	_welt_neu()
@@ -551,6 +557,7 @@ func _aendern(neu: Dictionary) -> void:
 	if gehalten != "" and gehalten not in kern.taschen(e):
 		gehalten = ""
 	Speicher.schreiben(_merkname(), e)
+	Speicher.schreiben("bilanz", {"kapitel": kern.kapitel(e), "dauer": Time.get_ticks_msec() - _beginn, "hilfen": _hilfen})
 	_welt_neu()
 
 

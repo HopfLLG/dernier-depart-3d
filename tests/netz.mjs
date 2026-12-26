@@ -9,6 +9,7 @@ await ablauf(async () => {
   if (process.env.VORSPANN) {
     await knopf('neu'); await pause(500); let w = await p(); await bild('n-warten'); pruefe('Neue Ermittlung wartet auf den Vorspann', !w.im_spiel && w.auftakt < 0 && !w.vorspann)
     await bis('Auftakt', (w) => w.auftakt >= 0, 25000); pruefe('Nach einer Netzstörung kommt er von selbst', true)
+    await pause(1500); w = await p(); pruefe('Keine Titelkarte über dem Auftakt', w.auftakt >= 0 && !w.knoepfe.neu)
   }
   await bis('Stimmen', () => server_.pakete.includes('stimmen'))
   for (let i = 0; i < 60 && !(await js(`navigator.serviceWorker.getRegistration().then((r) => !!r?.active)`)); i++) await pause(500)

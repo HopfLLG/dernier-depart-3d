@@ -188,6 +188,9 @@ func _ankommen(id: String, still := false) -> void:
 	t.tween_property(_schwarz, "color:a", 1.0, 0.25)
 	await t.finished
 	var s: Dictionary = d.schule.stationen[id]
+	# Erst das alte Bild freigeben: zwei Panoramen auf einmal waeren 67 MB
+	_foto.set_shader_parameter("foto", null)
+	await get_tree().process_frame
 	_foto.set_shader_parameter("foto", _bild(s.bild))
 	_kamera.fov = 66
 	_kugel.visible = true

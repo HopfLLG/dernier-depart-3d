@@ -12,6 +12,7 @@ vec3 farbe(vec2 uv, vec2 uv2, vec4 ton, float blick, out float glanz) {
 	vec3 l = texture(licht, uv2).rgb;
 	l = l * l * 4.0;
 	l = 1.02 * pow(l, vec3(0.62));
+	l = max(l, vec3(mindest));
 	if (glut) l = vec3(1.7);
 	glanz = t.a;
 	// Streiflicht: glatte Flaechen werden zum flachen Blickwinkel hin heller
@@ -25,6 +26,7 @@ vec3 farbe(vec2 uv, vec2 uv2, vec4 ton, float blick, out float glanz) {
 const KOPF := """
 uniform sampler2DArray flaechen : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D licht : filter_linear, repeat_disable;  // weich genug ohne Mipmaps
+uniform float mindest = 0.0;
 """
 
 static var _flaechen: Texture2DArray
@@ -100,6 +102,9 @@ func dazu(r: Dictionary) -> void:
 	add_child(szene)
 	raeume[r.lieu] = szene
 	var stoff := _stoff(licht, false)
+	# Gebacken sind die Tueren geschlossen, ihre Schmalseiten liegen dann im Dunkeln
+	var tuerstoff := _stoff(licht, false)
+	tuerstoff.set_shader_parameter("mindest", 0.5)
 	for n: MeshInstance3D in szene.find_children("*", "MeshInstance3D", true, false):
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.lod_bias = 4
@@ -109,6 +114,7 @@ func dazu(r: Dictionary) -> void:
 		else:
 			n.material_override = stoff
 			if str(n.name).begins_with("tuer_"):
+				n.material_override = tuerstoff
 				var t := str(n.name).trim_prefix("tuer_")
 				var name_ := t.left(t.rfind("_"))
 				if not tueren.has(name_):

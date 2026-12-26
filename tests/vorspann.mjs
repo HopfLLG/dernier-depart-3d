@@ -79,6 +79,8 @@ await ablauf(async () => {
   for (let i = 0; i < 4 && (await v()).szene !== 'reise'; i++) { await knopf('weiter'); await pause(200) }
   await auf('Reise', (x) => x.szene === 'reise'); await pause(400); await bild('v-bahnhof'); await knopf('weiter'); await pause(4500); await bild('v-karte'); await knopf('weiter'); await pause(500); await bild('v-paris'); await knopf('wahl_ankommen')
   const w = await bis('Spiel', (w) => w.im_spiel && !w.vorspann, 20000); pruefe('Nach der Zugfahrt beginnt das Spiel', w.e.flags.length === 0)
+  await laden('?probe', (w) => w.knoepfe.neu); pruefe('Nach dem Neuladen muss niemand den Vorspann wiederholen', !!(await p()).knoepfe.fortsetzen)
+  await knopf('fortsetzen'); await bis('Spiel', (w) => w.im_spiel && !w.vorspann)
   // Ueberspringen mit Code
   await knopf('karte_zu'); await knopf('menue'); await pause(200); await knopf('zum_titel'); await pause(300); await knopf('neu'); await pause(300)
   if ((await p()).knoepfe.ja_neu) await knopf('ja_neu'); await auftakt()
