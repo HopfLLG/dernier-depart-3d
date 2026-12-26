@@ -8,7 +8,7 @@
 | `godot/skripte/welt.gd`, `gitter.gd` | Räume, Türen und Stellen aus den Paketdaten, Wegsuche |
 | `godot/skripte/fenster.gd`, `spiel.gd` | Oberfläche und Ablauf |
 | `godot/demo/` | Demofassung im selben Datenformat |
-| `blender/` | Python-Skripte, die Räume und Figur bauen und das Licht backen |
+| `blender/` | Python-Skripte, die Räume und Figur bauen und das Licht backen: `flaechen.py` und `schilder.py` (Materialbilder), `bau.py` (Baukasten), `untergeschoss.py` (Einrichtung der sechs Räume, mit `-- entwurf` als schnelle Vorschau) |
 | `werkzeuge/` | Build, Größengrenze, Sperre gegen geschützte Inhalte |
 | `tests/` | Logik, Vergleich, Durchläufe in Chrome |
 

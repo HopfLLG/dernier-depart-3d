@@ -1,16 +1,20 @@
 extends RefCounted
 ## Wegsuche ueber den Grundriss aus dem Paket. Raster 25 cm wie im bisherigen Spiel.
 
+const Raummodelle := preload("res://skripte/raummodelle.gd")
 const ZELLE := 0.25
 const RADIUS := 0.3
 
 var raster := AStarGrid2D.new()
 var _ecke: Vector2
 var _d: Dictionary
+var _moebel := []
 
 
 func _init(drehbuch: Dictionary) -> void:
 	_d = drehbuch
+	for r: Dictionary in _d.raeume:
+		_moebel.append_array(Raummodelle.sperren(r.lieu))
 	var feld := Rect2(_d.raeume[0].x0, _d.raeume[0].z0, 0, 0)
 	for r: Dictionary in _d.raeume:
 		feld = feld.merge(_rechteck(r))
@@ -43,7 +47,7 @@ func bauen(offene_tueren: Array, sichtbare_stellen: Array) -> void:
 		var h: float = t.largeur / 2.0 - RADIUS
 		var halb := Vector2(h, 0.8) if t.mur == "x" else Vector2(0.8, h)
 		_fuellen(Rect2(Vector2(t.x, t.z) - halb, halb * 2), false)
-	for o: Dictionary in _d.hindernisse:
+	for o: Dictionary in _d.hindernisse + _moebel:
 		_fuellen(_rechteck(o).grow(RADIUS), true)
 	for n: String in sichtbare_stellen:
 		var p: Dictionary = _d.punkte[n].ort

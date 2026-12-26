@@ -23,7 +23,6 @@ func _ready() -> void:
 	for n: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
 		n.layers = EBENE
 		if farbe != null:
-			n.layers = 1
 			var m: StandardMaterial3D = n.get_active_material(0).duplicate()
 			m.albedo_color = Color.WHITE.lerp(farbe.lightened(0.45), 0.75)
 			n.material_override = m

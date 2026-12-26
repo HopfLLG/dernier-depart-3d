@@ -28,6 +28,11 @@ godot("--export-release", "Web", os.path.join(WEB, "index.html"))
 godot("--export-pack", "Kapitel2", os.path.join(WEB, "kapitel2.pck"))
 
 konfig = json.load(open(os.path.join(WURZEL, "konfig.json")))
+# konfig.json ist oeffentlich lesbar: nur eine echte Adresse mit dem oeffentlichen Schluessel darf hinein
+url, schluessel = str(konfig.get("supabase_url", "")), str(konfig.get("supabase_key", ""))
+if (url or schluessel) and not (url.startswith("https://") and schluessel.startswith("sb_publishable_")):
+    print("ACHTUNG: konfig.json enthaelt keine gueltige Adresse mit sb_publishable_-Schluessel, der Build bleibt ohne Server")
+    konfig["supabase_url"] = konfig["supabase_key"] = ""
 konfig["kapitel"] = {}
 daten = open(os.path.join(WEB, "kapitel2.pck"), "rb").read()
 konfig["kapitel"]["kapitel2"] = {"sha256": hashlib.sha256(daten).hexdigest(), "groesse": len(daten)}

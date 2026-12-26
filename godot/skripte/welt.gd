@@ -1,7 +1,9 @@
 extends Node3D
-## Graue Raeume nach dem Grundriss aus dem Paket: Waende, Tueren, Stellen, Figuren.
+## Raeume nach dem Grundriss aus dem Paket: Waende, Tueren, Stellen, Figuren.
+## Gibt es zu einem Raum ein Modell, bleiben die grauen Kloetze unsichtbar und fangen nur noch Fingertipps ab.
 
 const Figur := preload("res://skripte/figur.gd")
+const Raummodelle := preload("res://skripte/raummodelle.gd")
 const TUERHOEHE := 2.25
 
 var figuren := {}  ## Stelle -> Figur
@@ -11,16 +13,26 @@ var _tueren := {}
 var _raute: MeshInstance3D
 var _ziel := ""
 var _stoffe := {}
+var _modelle := Raummodelle.new()
+var _schoen := {}  ## Raeume mit Modell
 
 
-func bauen(drehbuch: Dictionary) -> void:
+func bauen(drehbuch: Dictionary, bilder := {}) -> void:
 	_d = drehbuch
 	_licht()
+	add_child(_modelle)
+	for r: Dictionary in _d.raeume:
+		if Raummodelle.gibt_es(r.lieu):
+			_schoen[r.lieu] = true
+			_modelle.dazu(r)
+	_modelle.tueren_haengen(_d)
+	for w: Dictionary in _d.get("wandbilder", []):
+		_wandbild(w, bilder)
 	for i: int in _d.raeume.size():
 		_raum(_d.raeume[i], i)
 	for o: Dictionary in _d.hindernisse:
 		var h := 0.85
-		_klotz(Vector3((o.x0 + o.x1) / 2.0, h / 2, (o.z0 + o.z1) / 2.0), Vector3(o.x1 - o.x0, h, o.z1 - o.z0), Color(0.52, 0.51, 0.50))
+		_klotz(Vector3((o.x0 + o.x1) / 2.0, h / 2, (o.z0 + o.z1) / 2.0), Vector3(o.x1 - o.x0, h, o.z1 - o.z0), Color(0.52, 0.51, 0.50), not _schoen.has(raum_bei(Vector2((o.x0 + o.x1) / 2.0, (o.z0 + o.z1) / 2.0)).lieu))
 	for n: String in _d.tueren:
 		_tuer(n, _d.tueren[n])
 	for n: String in _d.punkte:
@@ -54,6 +66,7 @@ func _licht() -> void:
 	l.light_color = Color(1, 0.95, 0.86)
 	l.light_energy = 0.55
 	l.rotation_degrees = Vector3(-55, -35, 0)
+	l.light_cull_mask = 3
 	add_child(l)
 
 
@@ -90,12 +103,13 @@ func _klotz(mitte: Vector3, groesse: Vector3, farbe: Color, sichtbar := true) ->
 
 func _raum(r: Dictionary, nr: int) -> void:
 	var h: float = r.hauteur
+	var an := not _schoen.has(r.lieu)
 	var grau := 0.70 - 0.035 * (nr % 4)
 	var wand := Color(grau, grau * 0.985, grau * 0.955)
 	var mitte := Vector3((r.x0 + r.x1) / 2.0, 0, (r.z0 + r.z1) / 2.0)
 	var mass := Vector3(r.x1 - r.x0, 0.1, r.z1 - r.z0)
-	_klotz(mitte - Vector3(0, 0.05, 0), mass, Color(0.44, 0.42, 0.40)).set_meta("boden", true)
-	_klotz(mitte + Vector3(0, h + 0.05, 0), mass, Color(0.82, 0.81, 0.79))
+	_klotz(mitte - Vector3(0, 0.05, 0), mass, Color(0.44, 0.42, 0.40), an).set_meta("boden", true)
+	_klotz(mitte + Vector3(0, h + 0.05, 0), mass, Color(0.82, 0.81, 0.79), an)
 	for seite in ["n", "s", "w", "o"]:
 		var laengs: bool = seite in ["n", "s"]
 		var fest: float = {"n": r.z0, "s": r.z1, "w": r.x0, "o": r.x1}[seite]
@@ -112,16 +126,16 @@ func _raum(r: Dictionary, nr: int) -> void:
 		var hier := von
 		for l: Array in luecken + [[bis, bis]]:
 			if l[0] > hier:
-				_wand(laengs, fest + innen, hier, l[0], 0, h, wand)
+				_wand(laengs, fest + innen, hier, l[0], 0, h, wand, an)
 			if l[1] > l[0]:
-				_wand(laengs, fest + innen, l[0], l[1], TUERHOEHE, h, wand)
+				_wand(laengs, fest + innen, l[0], l[1], TUERHOEHE, h, wand, an)
 			hier = l[1]
 
 
-func _wand(laengs: bool, fest: float, a: float, b: float, y0: float, y1: float, farbe: Color) -> void:
+func _wand(laengs: bool, fest: float, a: float, b: float, y0: float, y1: float, farbe: Color, an: bool) -> void:
 	var m := (a + b) / 2
 	_klotz(Vector3(m, (y0 + y1) / 2, fest) if laengs else Vector3(fest, (y0 + y1) / 2, m),
-		Vector3(b - a, y1 - y0, 0.1) if laengs else Vector3(0.1, y1 - y0, b - a), farbe)
+		Vector3(b - a, y1 - y0, 0.1) if laengs else Vector3(0.1, y1 - y0, b - a), farbe, an)
 
 
 func _schild(text: String, wo: Vector3, groesse := 40) -> Label3D:
@@ -142,7 +156,7 @@ func _schild(text: String, wo: Vector3, groesse := 40) -> Label3D:
 func _tuer(n: String, t: Dictionary) -> void:
 	var laengs: bool = t.mur == "x"
 	var b: float = t.largeur
-	var k := _klotz(Vector3(t.x, TUERHOEHE / 2, t.z), Vector3(b, TUERHOEHE, 0.12) if laengs else Vector3(0.12, TUERHOEHE, b), Color(0.45, 0.36, 0.28))
+	var k := _klotz(Vector3(t.x, TUERHOEHE / 2, t.z), Vector3(b, TUERHOEHE, 0.12) if laengs else Vector3(0.12, TUERHOEHE, b), Color(0.45, 0.36, 0.28), not _modelle.tueren.has(n))
 	k.set_meta("tuer", n)
 	_tueren[n] = k
 	# Schild auf beiden Seiten der Wand
@@ -174,18 +188,41 @@ func _stelle(n: String, p: Dictionary) -> void:
 	else:
 		# Was am Boden steht, reicht bis zum Boden; Kleines und Wandschilder bekommen eine gut treffbare Groesse
 		var g := Vector3(0.5, 0.42, 0.5)
+		var an := not _schoen.has(p.lieu)
 		if o.r:
 			var breit := clampf(o.r * 1.5, 0.45, 1.9)
 			g = Vector3(breit, o.y * 1.5, breit)
-			k = _klotz(Vector3(o.x, g.y / 2, o.z), g, Color(0.60, 0.53, 0.42))
+			k = _klotz(Vector3(o.x, g.y / 2, o.z), g, Color(0.60, 0.53, 0.42), an)
 		else:
-			k = _klotz(Vector3(o.x, o.y, o.z), g, Color(0.60, 0.53, 0.42))
+			k = _klotz(Vector3(o.x, o.y, o.z), g, Color(0.60, 0.53, 0.42), an)
 		# An der Wand ragt das Schild in den Raum, sonst verschwindet es halb im Putz
 		var r := raum_bei(Vector2(o.x, o.z))
 		var frei := Vector3(clampf(o.x, r.x0 + 0.8, r.x1 - 0.8) - o.x, 0, clampf(o.z, r.z0 + 0.8, r.z1 - 0.8) - o.z)
-		k.add_child(_schild(p.nom.fr, Vector3(0, g.y / 2 + 0.2, 0) + frei))
+		var l := _schild(p.nom.fr, Vector3(0, g.y / 2 + 0.2, 0) + frei, 26)
+		l.visibility_range_begin = 0.9
+		l.visibility_range_end = 4.2  # nur in der Naehe, sonst steht der ganze Raum voller Woerter
+		k.add_child(l)
 	k.set_meta("stelle", n)
 	_stellen[n] = k
+
+
+## Bild aus dem Paket, zum Beispiel auf einer Kiste. dir: Blickrichtung in Grad, 0 = Osten, 90 = Sueden
+func _wandbild(w: Dictionary, bilder: Dictionary) -> void:
+	var f: Dictionary = _d.fotos[w.foto]
+	if not bilder.has(f.src):
+		return
+	var n := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(f.l, f.h) * minf(w.b / f.l, w.h / f.h)
+	n.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = bilder[f.src]
+	m.albedo_color = Color(0.88, 0.86, 0.82)
+	n.material_override = m
+	n.position = Vector3(w.x, w.y, w.z)
+	n.rotation.y = PI / 2 - deg_to_rad(w.dir)
+	add_child(n)
 
 
 func auffrischen(sichtbar: Array, offen: Array) -> void:
@@ -193,6 +230,7 @@ func auffrischen(sichtbar: Array, offen: Array) -> void:
 		_schalten(_stellen[n], n in sichtbar)
 	for n: String in _tueren:
 		_schalten(_tueren[n], n not in offen)
+		_modelle.tuer(n, n in offen)
 
 
 func _schalten(k: StaticBody3D, an: bool) -> void:

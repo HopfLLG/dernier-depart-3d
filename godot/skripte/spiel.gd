@@ -166,7 +166,7 @@ func _laden(roh: PackedByteArray, dateien: Dictionary) -> void:
 				ui.bilder[n.get_file().get_basename()] = ImageTexture.create_from_image(b)
 	welt = Welt.new()
 	add_child(welt)
-	welt.bauen(kern.d)
+	welt.bauen(kern.d, ui.bilder)
 	gitter = Gitter.new(kern.d)
 	spieler = Spieler.new()
 	spieler.wege = gitter
@@ -565,6 +565,14 @@ func _melden() -> void:
 	var b = JavaScriptBridge.eval("(() => { const b = window.__befehl; window.__befehl = null; return b ? JSON.stringify(b) : '' })()", true)
 	if b:
 		var w: Dictionary = JSON.parse_string(str(b))
+		if w.has("blick"):
+			spieler.pfad = PackedVector2Array()
+			spieler.ziel_drehung = null
+			spieler.ort = Vector2(w.blick[0], w.blick[1])
+			spieler.schaue(Vector2(w.blick[2], w.blick[3]))
+			spieler.drehung = spieler.ziel_drehung
+			spieler.neigung = w.blick[4] if w.blick.size() > 4 else Spieler.NIVEAU
+			ui.wurzel.visible = false
 		if w.has("stelle") and f.is_empty() and not _karte:
 			gehalten = w.get("mit", "")
 			if w.get("gehen", false):
