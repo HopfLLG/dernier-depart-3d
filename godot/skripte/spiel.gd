@@ -1,0 +1,599 @@
+extends Node3D
+## Das Spiel: verbindet Kern (Regeln), Welt (Raeume) und Fenster (Oberflaeche).
+
+const Kern := preload("res://skripte/kern.gd")
+const Welt := preload("res://skripte/welt.gd")
+const Gitter := preload("res://skripte/gitter.gd")
+const Spieler := preload("res://skripte/spieler.gd")
+const Pakete := preload("res://skripte/pakete.gd")
+const Fenster := preload("res://skripte/fenster.gd")
+const Speicher := preload("res://skripte/speicher.gd")
+const PAKET := "drehbuch"
+const NAH := 1.9
+const SUCHZEIT := 75.0  ## Bei Suchaufgaben erscheint die Raute erst nach einer Weile
+
+var kern: RefCounted
+var welt: Node3D
+var gitter: RefCounted
+var spieler: Camera3D
+var pakete: Node
+var ui: CanvasLayer
+var e := {}            ## Spielstand
+var f := {}            ## offener Dialog: knoten, zeilen, i, ton, bis (so viele Zeilen gehoeren zur Antwort)
+var gehalten := ""
+var demo := false
+var im_spiel := false
+var regler := {"de": false, "ruhig": false, "ton": true}
+var _dateien := {}
+var _dann: Callable
+var _karte := false
+var _neue_notiz := false
+var _such := 0.0
+var _suchziel := ""
+var _suchzeit := SUCHZEIT
+var _kreis: MeshInstance3D
+var _ton := AudioStreamPlayer.new()
+var _tonstueck := ""
+var _schritte: Array[AudioStreamPlayer] = []
+var _beginn := 0
+var _hilfen := 0
+var _probe := false
+var _uhr := 0.0
+var _raum := ""
+var _datei_ruf: JavaScriptObject
+
+
+func _ready() -> void:
+	get_viewport().scaling_3d_scale = 0.75
+	regler.merge(Speicher.lesen("regler"), true)
+	AudioServer.set_bus_mute(0, not regler.ton)
+	add_child(_ton)
+	_ton.finished.connect(func() -> void: _ton_aus())
+	for n in 2:
+		var p := AudioStreamPlayer.new()
+		p.stream = load("res://ton/schritt%d.wav" % (n + 1))
+		p.volume_db = -11
+		add_child(p)
+		_schritte.append(p)
+	pakete = Pakete.new()
+	add_child(pakete)
+	ui = Fenster.new()
+	ui.de = regler.de
+	add_child(ui)
+	ui.weiter.connect(_weiter)
+	ui.gewaehlt.connect(_waehlen)
+	ui.geschlossen.connect(_schliessen)
+	ui.deutsch.connect(func() -> void:
+		regler.de = not regler.de
+		_regler_neu())
+	ui.carnet_auf.connect(_carnet)
+	ui.menue_auf.connect(func() -> void:
+		if f.is_empty():
+			_karte = true
+			ui.menue(regler.ruhig, regler.ton))
+	ui.gegenstand.connect(func(o: String) -> void:
+		gehalten = "" if gehalten == o else o
+		_zeigen())
+	ui.ton_gewaehlt.connect(_ton_an)
+	ui.fortsetzen.connect(func() -> void: _spielen(_gespeichert()))
+	ui.neues_spiel.connect(func() -> void:
+		if _gespeichert() != null:
+			ui.frage_neu()
+		else:
+			_spielen(kern.neu()))
+	ui.stand_code.connect(_stand_code)
+	ui.schalter.connect(_schalter)
+	ui.code_eingegeben.connect(_klassencode)
+	ui.ohne_code.connect(func() -> void:
+		demo = true
+		_laden(FileAccess.get_file_as_bytes("res://demo/drehbuch.json"), {}))
+	if OS.has_feature("web"):
+		var suche := str(JavaScriptBridge.eval("location.search", true))
+		_probe = suche.contains("probe")
+		if suche.contains("suche="):
+			_suchzeit = suche.get_slice("suche=", 1).to_float()
+	await pakete.vorbereiten()
+	if pakete.paket_da(PAKET):
+		_paket()
+	else:
+		_code_karte()
+
+
+# --- Paket ---
+
+func _code_karte() -> void:
+	ui.code_abfrage(pakete.server_da(), "Demofassung ansehen")
+	_dateiknopf(true)
+
+
+func _klassencode(code: String) -> void:
+	ui.code_meldung("Code wird geprüft …", true)
+	var x: String = await pakete.mit_code(PAKET, code)
+	if x != "":
+		ui.code_meldung(x, false)
+	else:
+		_paket()
+
+
+## Safari oeffnet die Dateiauswahl nur bei einem Tipp auf ein echtes Seitenelement.
+## Deshalb liegt dieser eine Knopf als HTML ueber dem Spiel.
+func _dateiknopf(an: bool) -> void:
+	if not OS.has_feature("web"):
+		return
+	if not an:
+		JavaScriptBridge.eval("document.getElementById('paketwahl')?.remove()", true)
+		return
+	_datei_ruf = JavaScriptBridge.create_callback(func(a: Array) -> void: _aus_datei(Marshalls.base64_to_raw(str(a[0]))))
+	JavaScriptBridge.get_interface("window").__paket = _datei_ruf
+	JavaScriptBridge.eval("""(() => {
+		document.getElementById('paketwahl')?.remove()
+		const l = document.createElement('label'); l.id = 'paketwahl'; l.textContent = 'Paketdatei öffnen'
+		l.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:12px 22px;border-radius:12px;border:2px solid #e3a65973;background:#1f140f;color:#f5e6c9;font:18px system-ui;cursor:pointer;z-index:5'
+		const i = document.createElement('input'); i.type = 'file'; i.accept = '.zip,application/zip'; i.style.display = 'none'
+		i.onchange = () => { const r = new FileReader(); r.onload = () => window.__paket(r.result.slice(r.result.indexOf(',') + 1)); if (i.files[0]) r.readAsDataURL(i.files[0]) }
+		l.append(i); document.body.append(l)
+	})()""", true)
+
+
+func _aus_datei(daten: PackedByteArray) -> void:
+	var x: String = pakete.aus_datei(PAKET, daten, "drehbuch.json")
+	if x != "":
+		ui.code_abfrage(pakete.server_da(), "Demofassung ansehen")
+		ui._meldung.text = x
+	else:
+		_paket()
+
+
+func _paket() -> void:
+	demo = false
+	_dateien = pakete.lesen(PAKET)
+	_laden(_dateien.get("drehbuch.json", PackedByteArray()), _dateien)
+
+
+func _laden(roh: PackedByteArray, dateien: Dictionary) -> void:
+	var w = JSON.parse_string(roh.get_string_from_utf8())
+	if not w is Dictionary or w.get("format") != 1:
+		ui.code_abfrage(pakete.server_da(), "Demofassung ansehen")
+		ui._meldung.text = "Das Spielpaket passt nicht zu dieser Version."
+		return
+	_dateiknopf(false)
+	kern = Kern.new(w)
+	for n: String in dateien:
+		if n.ends_with(".webp"):
+			var b := Image.new()
+			if b.load_webp_from_buffer(dateien[n]) == OK:
+				b.generate_mipmaps()
+				ui.bilder[n.get_file().get_basename()] = ImageTexture.create_from_image(b)
+	welt = Welt.new()
+	add_child(welt)
+	welt.bauen(kern.d)
+	gitter = Gitter.new(kern.d)
+	spieler = Spieler.new()
+	spieler.wege = gitter
+	spieler.fov = 62
+	spieler.near = 0.08
+	spieler.far = 80
+	add_child(spieler)
+	spieler.getippt.connect(_getippt)
+	spieler.schritt.connect(func() -> void: _schritte.pick_random().play())
+	spieler.angekommen.connect(_angekommen)
+	spieler.sanft = regler.ruhig
+	_kreis_bauen()
+	e = kern.neu()
+	_ort_setzen()
+	_welt_neu()
+	_titel()
+
+
+func _kreis_bauen() -> void:
+	_kreis = MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.24
+	t.outer_radius = 0.29
+	t.rings = 32
+	t.ring_segments = 4
+	_kreis.mesh = t
+	_kreis.scale.y = 0.15
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1, 0.86, 0.55)
+	_kreis.material_override = m
+	_kreis.visible = false
+	add_child(_kreis)
+
+
+# --- Titel, Spielstand ---
+
+func _merkname() -> String:
+	return "stand_demo" if demo else "stand"
+
+
+func _gespeichert() -> Variant:
+	var w := Speicher.lesen(_merkname())
+	return kern.aus_speicher(w) if not w.is_empty() and not w.get("flags", []).is_empty() else null
+
+
+func _titel(hinweis := "") -> void:
+	im_spiel = false
+	_karte = true
+	spieler.gesperrt = true
+	ui.start(kern.d.titel, _gespeichert() != null, hinweis)
+
+
+func _spielen(stand: Dictionary) -> void:
+	e = stand
+	f = {}
+	gehalten = ""
+	im_spiel = true
+	_karte = false
+	_beginn = Time.get_ticks_msec()
+	_hilfen = 0
+	ui.karte_weg()
+	_ort_setzen()
+	_welt_neu()
+	Speicher.schreiben(_merkname(), e)
+	_zeigen()
+	if e.flags.is_empty():
+		_karte = true
+		ui.hilfe()
+		_zeigen()
+
+
+func _stand_code(text: String) -> void:
+	var s = kern.aus_code(text)
+	if s == null:
+		ui.code_feld("Ce code ne marche pas. Vérifiez les lettres et les chiffres." + ("\nDieser Code stimmt nicht." if regler.de else ""))
+	else:
+		ui.eingabe_leeren()
+		_spielen(s)
+
+
+func _ort_setzen() -> void:
+	var o: Dictionary = kern.d.kapitel[kern.kapitel(e)].ort
+	spieler.pfad = PackedVector2Array()
+	spieler.ort = Vector2(o.x, o.z)
+	spieler.drehung = -PI / 2 - deg_to_rad(o.dir)
+	spieler.neigung = Spieler.NIVEAU
+	_kreis.visible = false
+
+
+func _schalter(n: String) -> void:
+	match n:
+		"titel":
+			_titel()
+		"neu":
+			_spielen(kern.neu())
+		_:
+			regler[n] = not regler[n]
+			_regler_neu()
+			ui.menue(regler.ruhig, regler.ton)
+
+
+func _regler_neu() -> void:
+	Speicher.schreiben("regler", regler)
+	ui.de = regler.de
+	spieler.sanft = regler.ruhig
+	AudioServer.set_bus_mute(0, not regler.ton)
+	if not im_spiel:
+		_titel()
+	else:
+		_zeigen()
+
+
+# --- Aenderungen am Spielstand ---
+
+func _aendern(neu: Dictionary) -> void:
+	if neu.notes.size() > e.notes.size():
+		_neue_notiz = true
+	if kern.kapitel(neu) > kern.kapitel(e):
+		_beginn = Time.get_ticks_msec()
+		_hilfen = 0
+	e = neu
+	if gehalten != "" and gehalten not in kern.taschen(e):
+		gehalten = ""
+	Speicher.schreiben(_merkname(), e)
+	_welt_neu()
+
+
+func _welt_neu() -> void:
+	var sichtbar: Array = kern.d.punkte.keys().filter(func(n: String) -> bool: return kern.sichtbar(e, n))
+	var offen: Array = kern.d.tueren.keys().filter(func(n: String) -> bool: return kern.offen(e, n))
+	welt.auffrischen(sichtbar, offen)
+	gitter.bauen(offen, sichtbar)
+	var z: Dictionary = kern.ziel(e)
+	var schluessel := "%s|%s" % [z.point, z.get("cherche", false)]
+	if schluessel != _suchziel:
+		_suchziel = schluessel
+		_such = _suchzeit if z.get("cherche", false) else 0.0
+	welt.ziel(z.point if _such <= 0 else "")
+
+
+# --- Welt antippen ---
+
+func _getippt(punkt: Vector2) -> void:
+	if not f.is_empty() or _karte:
+		return
+	var von := spieler.project_ray_origin(punkt)
+	var q := PhysicsRayQueryParameters3D.create(von, von + spieler.project_ray_normal(punkt) * 60)
+	var t := get_world_3d().direct_space_state.intersect_ray(q)
+	if t.is_empty():
+		return
+	var k: Node = t.collider
+	if k.has_meta("stelle"):
+		zur_stelle(k.get_meta("stelle"))
+	elif k.has_meta("tuer"):
+		var n: String = k.get_meta("tuer")
+		var o := Vector2(kern.d.tueren[n].x, kern.d.tueren[n].z)
+		_hingehen(o, 3.2, 1.3, func() -> void: _gag(kern.zu(e, n)))
+	elif k.has_meta("boden"):
+		_hingehen(Vector2(t.position.x, t.position.z), 0, 0, Callable())
+
+
+func zur_stelle(n: String) -> void:
+	var o: Dictionary = kern.d.punkte[n].ort
+	var ideal: float = 1.75 if kern.d.punkt_person.has(n) else 1.0 + o.r
+	_hingehen(Vector2(o.x, o.z), NAH + o.r, ideal, func() -> void:
+		spieler.schaue(Vector2(o.x, o.z))
+		_antippen(n))
+
+
+## Geht hin und tut dann etwas. nah: Aus diesem Abstand geht es sofort, 0 = genau dorthin gehen
+func _hingehen(ziel: Vector2, nah: float, ideal: float, dann: Callable) -> void:
+	_dann = dann
+	if nah > 0 and spieler.ort.distance_to(ziel) <= nah:
+		spieler.pfad = PackedVector2Array()
+		_angekommen()
+		return
+	var p: Vector2 = gitter.naechste(ziel, nah + 0.6, spieler.ort, ideal) if nah > 0 else ziel
+	if p == Vector2.INF or not spieler.gehe(p):
+		if nah > 0 and spieler.ort.distance_to(ziel) < nah + 1.5:
+			_angekommen()
+		else:
+			_dann = Callable()
+		return
+	var z: Vector2 = spieler.pfad[spieler.pfad.size() - 1]
+	_kreis.position = Vector3(z.x, 0.02, z.y)
+	_kreis.visible = true
+
+
+func _angekommen() -> void:
+	_kreis.visible = false
+	var d := _dann
+	_dann = Callable()
+	if d.is_valid():
+		d.call()
+
+
+func _antippen(n: String) -> void:
+	var o := gehalten if gehalten in kern.taschen(e) else ""
+	gehalten = ""
+	var r: Dictionary = kern.antippen(e, n, o)
+	_aendern(r.e)
+	_oeffnen(r.knoten, r.zeilen, r.vorher, "")
+
+
+func _gag(zeilen: Array) -> void:
+	if not zeilen.is_empty():
+		_oeffnen(null, zeilen, 0, "")
+
+
+# --- Dialog ---
+
+func _oeffnen(knoten: Variant, zeilen: Array, bis: int, ton: String) -> void:
+	_ton_aus()
+	if zeilen.is_empty() and knoten == null:
+		f = {}
+	else:
+		f = {"knoten": knoten, "zeilen": zeilen, "i": 0, "ton": ton, "bis": bis, "saat": randi()}
+	# Manche Dialoge haben einen festen Blickpunkt
+	if knoten != null and kern.d.noeuds[knoten].has("blick"):
+		var b: Dictionary = kern.d.noeuds[knoten].blick
+		if spieler.ort.distance_to(Vector2(b.x, b.z)) > 0.3:
+			spieler.gehe(Vector2(b.x, b.z))
+		spieler.schaue_von(Vector2(b.x, b.z), Vector2(b.nach_x, b.nach_z))
+	_zeigen()
+
+
+func _letzte() -> bool:
+	return f.i >= f.zeilen.size() - 1
+
+
+func _antworten() -> Array:
+	if f.is_empty() or f.knoten == null:
+		return []
+	var a: Array = kern.antworten(e, f.knoten)
+	if kern.d.noeuds[f.knoten].get("mischen", false):
+		var z := RandomNumberGenerator.new()
+		z.seed = f.saat
+		for i in range(a.size() - 1, 0, -1):
+			var j := z.randi_range(0, i)
+			var t: Dictionary = a[i]
+			a[i] = a[j]
+			a[j] = t
+	return a
+
+
+func _weiter() -> void:
+	if f.is_empty():
+		return
+	if not _letzte():
+		f.i += 1
+	elif _antworten().is_empty():
+		f = {}
+	_zeigen()
+
+
+func _waehlen(id: String) -> void:
+	if f.is_empty() or f.knoten == null or not _letzte():
+		return
+	var ton := ""
+	var gibt_es := false
+	for a: Dictionary in _antworten():
+		if a.id == id:
+			gibt_es = true
+			ton = a.get("ton", "")
+	if not gibt_es:
+		return
+	if ton == "aide":
+		_hilfen += 1
+	var r: Dictionary = kern.waehlen(e, f.knoten, id)
+	_aendern(r.e)
+	_oeffnen(r.knoten, r.antwort + (kern.zeilen(e, r.knoten) if r.knoten != null else []), r.antwort.size(), ton)
+
+
+func _schliessen() -> void:
+	_ton_aus()
+	if _karte and not im_spiel:
+		_titel()
+		return
+	if _karte:
+		_karte = false
+		ui.karte_weg()
+	else:
+		f = {}
+	_zeigen()
+
+
+func _carnet() -> void:
+	if not im_spiel:
+		return
+	_karte = true
+	_neue_notiz = false
+	ui.carnet(e.notes, kern.d, _toene(kern.d.akte))
+
+
+func _toene(liste: Array) -> Dictionary:
+	var aus := {}
+	for t: String in liste:
+		if _dateien.has("ton/%s.mp3" % t) and not demo:
+			aus[t] = kern.d.toene[t]
+	return aus
+
+
+func _ton_an(stueck: String) -> void:
+	if _tonstueck == stueck:
+		_ton_aus()
+		return
+	_ton.stream = AudioStreamMP3.load_from_buffer(_dateien["ton/%s.mp3" % stueck])
+	_ton.play()
+	_tonstueck = stueck
+	ui.ton_laeuft(stueck)
+
+
+func _ton_aus() -> void:
+	_ton.stop()
+	_tonstueck = ""
+	ui.ton_laeuft("")
+
+
+## Oberflaeche an den Zustand anpassen
+func _zeigen() -> void:
+	if not im_spiel:
+		return
+	spieler.gesperrt = _karte or not f.is_empty()
+	var z: Dictionary = kern.ziel(e)
+	_raum = welt.raum_bei(spieler.ort).nom
+	ui.kopf(_raum, Kern.uhr(e.minutes), Fenster.klar(z.fr) + ("\n" + str(z.de) if regler.de else "") if f.is_empty() else "", e.notes.size(), _neue_notiz)
+	if f.is_empty():
+		ui.dialog({})
+		welt.spricht("")
+		ui.taschen(kern.taschen(e), kern.d.gegenstaende, gehalten)
+		return
+	var l: Dictionary = f.zeilen[f.i] if f.zeilen.size() else {"qui": "consigne", "fr": "", "de": ""}
+	var x := {"wer": l.qui, "text": l, "name": kern.d.personen[l.qui], "farbe": kern.d.personen[l.qui].get("farbe", ""), "ruft": l.get("crie", false),
+		"letzte": _letzte() and f.knoten == null, "ton": f.ton if f.i < f.bis and l.qui == "consigne" else ""}
+	if f.knoten != null:
+		var n: Dictionary = kern.d.noeuds[f.knoten]
+		if n.has("titre"):
+			x.titel = n.titre
+		if n.has("ton"):
+			x.toene = _toene(Kern.wert(n.ton, e))
+		if n.has("karten"):
+			x.karten = n.karten
+			x.fotos = kern.d.fotos
+		if _letzte():
+			x.antworten = _antworten()
+			x.schliessbar = n.get("schliessbar", false)
+			x.nur_karten = n.get("karten", "") != "" and x.antworten.all(func(a: Dictionary) -> bool: return kern.d.fotos.keys().any(func(c: String) -> bool: return str(a.id).ends_with(n.karten + c)))
+			if n.has("foto"):
+				x.foto = n.foto
+				x.fotos = kern.d.fotos
+			if n.has("halte"):
+				x.code = kern.code(Kern.anwenden(e, {"flags": [n.halte.merker]}))
+				x.code_text = "Notez ce code pour le chapitre %d :" % n.halte.kapitel + ("\nSchreibt diesen Code für Kapitel %d auf:" % n.halte.kapitel if regler.de else "")
+				var min_ := maxi(1, roundi((Time.get_ticks_msec() - _beginn) / 60000.0))
+				x.bilanz = "%d min · %d aide%s" % [min_, _hilfen, "" if _hilfen == 1 else "s"]
+			if n.get("ui", "") == "fin":
+				x.schliessbar = true
+	ui.dialog(x)
+	ui.ton_laeuft(_tonstueck)
+	welt.spricht(l.qui)
+
+
+func _process(dt: float) -> void:
+	if not kern:
+		_uhr += dt
+		if _probe and _uhr > 0.12:
+			_uhr = 0
+			_melden()
+		return
+	if _kreis.visible:
+		var p := 1.0 + 0.08 * sin(Time.get_ticks_msec() * 0.006)
+		_kreis.scale = Vector3(p, 0.15, p)
+	if _such > 0 and im_spiel:
+		_such -= dt
+		if _such <= 0:
+			welt.ziel(kern.ziel(e).point)
+	_uhr += dt
+	if _uhr < 0.12:
+		return
+	_uhr = 0
+	if im_spiel and f.is_empty() and welt.raum_bei(spieler.ort).nom != _raum:
+		_raum = welt.raum_bei(spieler.ort).nom
+		ui.ort.text = "%s   %s" % [Fenster.typo(_raum), Kern.uhr(e.minutes)]
+	if _probe:
+		_melden()
+
+
+## Nur mit ?probe in der Adresse: Zustand und Befehle fuer die Browsertests
+func _melden() -> void:
+	if not kern:
+		var g0 := get_viewport().get_visible_rect().size
+		JavaScriptBridge.eval("window.__probe=" + JSON.stringify({"knoepfe": _knopforte(), "breite": g0.x, "hoehe": g0.y,
+			"meldung": ui._meldung.text if is_instance_valid(ui._meldung) else ""}), true)
+		return
+	var b = JavaScriptBridge.eval("(() => { const b = window.__befehl; window.__befehl = null; return b ? JSON.stringify(b) : '' })()", true)
+	if b:
+		var w: Dictionary = JSON.parse_string(str(b))
+		if w.has("stelle") and f.is_empty() and not _karte:
+			gehalten = w.get("mit", "")
+			if w.get("gehen", false):
+				zur_stelle(w.stelle)
+			else:
+				_antippen(w.stelle)
+	var orte := _knopforte()
+	var sicht := get_viewport().get_visible_rect().size
+	var stellen := {}
+	for n: String in kern.d.punkte:
+		var o: Dictionary = kern.d.punkte[n].ort
+		var v := Vector3(o.x, o.y, o.z)
+		if kern.sichtbar(e, n) and not spieler.is_position_behind(v) and spieler.position.distance_to(v) < 14:
+			var s := spieler.unproject_position(v)
+			stellen[n] = [s.x, s.y]
+	var g := preload("res://skripte/messung.gd").grafik()
+	JavaScriptBridge.eval("window.__probe=" + JSON.stringify({
+		"knoepfe": orte, "breite": sicht.x, "hoehe": sicht.y, "x": spieler.ort.x, "z": spieler.ort.y, "drehung": spieler.drehung,
+		"geht": not spieler.pfad.is_empty(), "stellen": stellen, "im_spiel": im_spiel, "karte": _karte, "e": e, "ziel": kern.ziel(e).point, "raute": welt._raute.visible,
+		"knoten": f.get("knoten"), "zeile": f.zeilen[f.i].fr if not f.is_empty() and f.zeilen.size() else "", "offen": not f.is_empty(),
+		"unterkante": ui._dialog.get_global_rect().end.y if ui._dialog.visible else 0.0, "oberkante": ui._dialog.global_position.y if ui._dialog.visible else 0.0,
+		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo}), true)
+
+
+func _knopforte() -> Dictionary:
+	var orte := {}
+	for n: String in ui.knoepfe:
+		var k = ui.knoepfe[n]
+		if is_instance_valid(k) and k.is_visible_in_tree() and not k.disabled:
+			var m: Vector2 = k.get_global_transform_with_canvas() * (k.size / 2)
+			orte[n] = [m.x, m.y]
+	return orte

@@ -118,6 +118,17 @@ func mit_code(name_: String, code: String) -> String:
 	return ""
 
 
+## Paket aus einer Datei uebernehmen (Weg ohne Server). Ergebnis: "" oder Fehlertext
+func aus_datei(name_: String, daten: PackedByteArray, muss: String) -> String:
+	if not _ablegen("neu.zip", daten, summe(daten)):
+		return "Der Browser lässt das Speichern nicht zu. Ist der private Modus an?"
+	if not lesen("neu").has(muss):
+		return "Diese Datei ist kein Spielpaket."
+	_ablegen(name_ + ".zip", daten, summe(daten))
+	DirAccess.remove_absolute("user://neu.zip")
+	return ""
+
+
 ## Dateien eines geschuetzten Pakets. ZIP mit reinen Daten: Es kann keinen Programmcode mitbringen.
 func lesen(name_: String) -> Dictionary:
 	var z := ZIPReader.new()

@@ -9,6 +9,9 @@ static var _schatten: Material
 var runde := PackedVector2Array()
 var tempo := 0.95
 var spricht := false
+var person := ""
+var ruhe = null       ## Blickrichtung im Stehen
+var farbe = null      ## Einfaerbung, solange es nur eine Platzhalterfigur gibt
 var _naechster := 0
 var _spieler: AnimationPlayer
 var _pause := 0.0
@@ -19,6 +22,11 @@ func _ready() -> void:
 	add_child(f)
 	for n: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
 		n.layers = EBENE
+		if farbe != null:
+			n.layers = 1
+			var m: StandardMaterial3D = n.get_active_material(0).duplicate()
+			m.albedo_color = Color.WHITE.lerp(farbe.lightened(0.45), 0.75)
+			n.material_override = m
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_spieler = f.find_children("*", "AnimationPlayer", true, false)[0]
 	for a in _spieler.get_animation_list():
@@ -71,6 +79,8 @@ func _process(delta: float) -> void:
 		bewegung("sprechen")
 		return
 	if runde.is_empty():
+		if ruhe != null:
+			rotation.y = lerp_angle(rotation.y, ruhe, minf(1, dt * 3))
 		bewegung("stehen")
 		return
 	if _pause > 0:

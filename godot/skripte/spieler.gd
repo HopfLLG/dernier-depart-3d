@@ -87,9 +87,16 @@ func schaue(nach: Vector2) -> void:
 	ziel_drehung = atan2(-d.x, -d.y)
 
 
+## Blickrichtung fuer einen Ort, zu dem man noch unterwegs ist
+func schaue_von(von: Vector2, nach: Vector2) -> void:
+	ziel_drehung = atan2(von.x - nach.x, von.y - nach.y)
+
+
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	var schnell := TEMPO_SANFT if sanft else TEMPO
+	if not gesperrt:
+		_tasten(dt, schnell)
 	if not pfad.is_empty():
 		var v := pfad[0] - ort
 		var l := v.length()
@@ -113,3 +120,22 @@ func _process(delta: float) -> void:
 			ziel_drehung = null
 	position = Vector3(ort.x, AUGEN, ort.y)
 	rotation = Vector3(neigung, drehung, 0)
+
+
+## Laptop: WASD bzw. ZQSD gehen, Pfeile links/rechts drehen
+func _tasten(dt: float, schnell: float) -> void:
+	var t := func(a: Key, b := KEY_NONE) -> float: return 1.0 if Input.is_physical_key_pressed(a) or (b != KEY_NONE and Input.is_physical_key_pressed(b)) else 0.0
+	var dreh: float = t.call(KEY_LEFT) - t.call(KEY_RIGHT)
+	var vor: float = t.call(KEY_W, KEY_UP) - t.call(KEY_S, KEY_DOWN)
+	var quer: float = t.call(KEY_D) - t.call(KEY_A)
+	if dreh:
+		drehung += dreh * dt * (1.2 if sanft else 1.9)
+		ziel_drehung = null
+	if vor or quer:
+		pfad = PackedVector2Array()
+		ziel_drehung = null
+		var v := (Vector2(-sin(drehung), -cos(drehung)) * vor + Vector2(cos(drehung), -sin(drehung)) * quer) * schnell * dt
+		if wege.frei(ort + Vector2(v.x, 0)):
+			ort.x += v.x
+		if wege.frei(ort + Vector2(0, v.y)):
+			ort.y += v.y

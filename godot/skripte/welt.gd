@@ -1,0 +1,228 @@
+extends Node3D
+## Graue Raeume nach dem Grundriss aus dem Paket: Waende, Tueren, Stellen, Figuren.
+
+const Figur := preload("res://skripte/figur.gd")
+const TUERHOEHE := 2.25
+
+var figuren := {}  ## Stelle -> Figur
+var _d: Dictionary
+var _stellen := {}
+var _tueren := {}
+var _raute: MeshInstance3D
+var _ziel := ""
+var _stoffe := {}
+
+
+func bauen(drehbuch: Dictionary) -> void:
+	_d = drehbuch
+	_licht()
+	for i: int in _d.raeume.size():
+		_raum(_d.raeume[i], i)
+	for o: Dictionary in _d.hindernisse:
+		var h := 0.85
+		_klotz(Vector3((o.x0 + o.x1) / 2.0, h / 2, (o.z0 + o.z1) / 2.0), Vector3(o.x1 - o.x0, h, o.z1 - o.z0), Color(0.52, 0.51, 0.50))
+	for n: String in _d.tueren:
+		_tuer(n, _d.tueren[n])
+	for n: String in _d.punkte:
+		_stelle(n, _d.punkte[n])
+	_raute = MeshInstance3D.new()
+	var m := SphereMesh.new()
+	m.radius = 0.13
+	m.height = 0.36
+	m.radial_segments = 4
+	m.rings = 1
+	_raute.mesh = m
+	var s := StandardMaterial3D.new()
+	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s.albedo_color = Color(1, 0.80, 0.22)
+	_raute.material_override = s
+	_raute.visible = false
+	add_child(_raute)
+
+
+func _licht() -> void:
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.30, 0.29, 0.28)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(1, 0.96, 0.90)
+	e.ambient_light_energy = 0.62
+	var w := WorldEnvironment.new()
+	w.environment = e
+	add_child(w)
+	var l := DirectionalLight3D.new()
+	l.light_color = Color(1, 0.95, 0.86)
+	l.light_energy = 0.55
+	l.rotation_degrees = Vector3(-55, -35, 0)
+	add_child(l)
+
+
+func _stoff(farbe: Color) -> StandardMaterial3D:
+	if not _stoffe.has(farbe):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = farbe
+		m.roughness = 1.0
+		m.metallic_specular = 0.1
+		_stoffe[farbe] = m
+	return _stoffe[farbe]
+
+
+func _klotz(mitte: Vector3, groesse: Vector3, farbe: Color, sichtbar := true) -> StaticBody3D:
+	var k := StaticBody3D.new()
+	k.position = mitte
+	if sichtbar:
+		var n := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = groesse
+		n.mesh = b
+		n.material_override = _stoff(farbe)
+		n.name = "netz"
+		k.add_child(n)
+	var c := CollisionShape3D.new()
+	var f := BoxShape3D.new()
+	f.size = groesse
+	c.shape = f
+	c.name = "form"
+	k.add_child(c)
+	add_child(k)
+	return k
+
+
+func _raum(r: Dictionary, nr: int) -> void:
+	var h: float = r.hauteur
+	var grau := 0.70 - 0.035 * (nr % 4)
+	var wand := Color(grau, grau * 0.985, grau * 0.955)
+	var mitte := Vector3((r.x0 + r.x1) / 2.0, 0, (r.z0 + r.z1) / 2.0)
+	var mass := Vector3(r.x1 - r.x0, 0.1, r.z1 - r.z0)
+	_klotz(mitte - Vector3(0, 0.05, 0), mass, Color(0.44, 0.42, 0.40)).set_meta("boden", true)
+	_klotz(mitte + Vector3(0, h + 0.05, 0), mass, Color(0.82, 0.81, 0.79))
+	for seite in ["n", "s", "w", "o"]:
+		var laengs: bool = seite in ["n", "s"]
+		var fest: float = {"n": r.z0, "s": r.z1, "w": r.x0, "o": r.x1}[seite]
+		var von: float = r.x0 if laengs else r.z0
+		var bis: float = r.x1 if laengs else r.z1
+		var innen := 0.05 if seite in ["n", "w"] else -0.05
+		var luecken := []
+		for t: Dictionary in _d.tueren.values():
+			var auf: float = t.z if laengs else t.x
+			var bei: float = t.x if laengs else t.z
+			if (t.mur == "x") == laengs and absf(auf - fest) < 0.01 and bei > von and bei < bis:
+				luecken.append([bei - t.largeur / 2.0, bei + t.largeur / 2.0])
+		luecken.sort()
+		var hier := von
+		for l: Array in luecken + [[bis, bis]]:
+			if l[0] > hier:
+				_wand(laengs, fest + innen, hier, l[0], 0, h, wand)
+			if l[1] > l[0]:
+				_wand(laengs, fest + innen, l[0], l[1], TUERHOEHE, h, wand)
+			hier = l[1]
+
+
+func _wand(laengs: bool, fest: float, a: float, b: float, y0: float, y1: float, farbe: Color) -> void:
+	var m := (a + b) / 2
+	_klotz(Vector3(m, (y0 + y1) / 2, fest) if laengs else Vector3(fest, (y0 + y1) / 2, m),
+		Vector3(b - a, y1 - y0, 0.1) if laengs else Vector3(0.1, y1 - y0, b - a), farbe)
+
+
+func _schild(text: String, wo: Vector3, groesse := 40) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = groesse
+	l.pixel_size = 0.004
+	l.outline_size = 10
+	l.outline_modulate = Color(0.12, 0.08, 0.06)
+	l.modulate = Color(0.98, 0.94, 0.86)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.position = wo
+	l.visibility_range_begin = 2.1  # aus der Naehe steht der Name im Dialog
+	l.visibility_range_end = 11
+	return l
+
+
+func _tuer(n: String, t: Dictionary) -> void:
+	var laengs: bool = t.mur == "x"
+	var b: float = t.largeur
+	var k := _klotz(Vector3(t.x, TUERHOEHE / 2, t.z), Vector3(b, TUERHOEHE, 0.12) if laengs else Vector3(0.12, TUERHOEHE, b), Color(0.45, 0.36, 0.28))
+	k.set_meta("tuer", n)
+	_tueren[n] = k
+	# Schild auf beiden Seiten der Wand
+	for seite in [1, -1]:
+		var schild := _schild(t.panneau, Vector3(t.x, TUERHOEHE + 0.25, t.z) + (Vector3(0, 0, 0.13) if laengs else Vector3(0.13, 0, 0)) * seite, 52)
+		schild.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		schild.double_sided = false
+		schild.rotation.y = (0.0 if laengs else PI / 2) + (0.0 if seite == 1 else PI)
+		schild.visibility_range_begin = 0
+		schild.visibility_range_end = 20
+		add_child(schild)
+
+
+func _stelle(n: String, p: Dictionary) -> void:
+	var o: Dictionary = p.ort
+	var wer: Variant = _d.punkt_person.get(n)
+	var k: StaticBody3D
+	if wer != null:
+		k = _klotz(Vector3(o.x, 0.9, o.z), Vector3(0.75, 1.8, 0.75), Color.WHITE, false)
+		var f := Figur.new()
+		f.person = wer
+		f.position = Vector3(0, -0.9, 0)
+		var a := deg_to_rad(o.get("dir", 0))
+		f.ruhe = atan2(cos(a), sin(a))
+		f.farbe = Color.from_string(str(_d.personen[wer].get("farbe", "")), Color.GRAY)
+		k.add_child(f)
+		figuren[n] = f
+		k.add_child(_schild(str(p.nom.fr).get_slice(",", 0), Vector3(0, 1.08, 0)))
+	else:
+		# Was am Boden steht, reicht bis zum Boden; Kleines und Wandschilder bekommen eine gut treffbare Groesse
+		var g := Vector3(0.5, 0.42, 0.5)
+		if o.r:
+			var breit := clampf(o.r * 1.5, 0.45, 1.9)
+			g = Vector3(breit, o.y * 1.5, breit)
+			k = _klotz(Vector3(o.x, g.y / 2, o.z), g, Color(0.60, 0.53, 0.42))
+		else:
+			k = _klotz(Vector3(o.x, o.y, o.z), g, Color(0.60, 0.53, 0.42))
+		# An der Wand ragt das Schild in den Raum, sonst verschwindet es halb im Putz
+		var r := raum_bei(Vector2(o.x, o.z))
+		var frei := Vector3(clampf(o.x, r.x0 + 0.8, r.x1 - 0.8) - o.x, 0, clampf(o.z, r.z0 + 0.8, r.z1 - 0.8) - o.z)
+		k.add_child(_schild(p.nom.fr, Vector3(0, g.y / 2 + 0.2, 0) + frei))
+	k.set_meta("stelle", n)
+	_stellen[n] = k
+
+
+func auffrischen(sichtbar: Array, offen: Array) -> void:
+	for n: String in _stellen:
+		_schalten(_stellen[n], n in sichtbar)
+	for n: String in _tueren:
+		_schalten(_tueren[n], n not in offen)
+
+
+func _schalten(k: StaticBody3D, an: bool) -> void:
+	k.visible = an
+	(k.get_node("form") as CollisionShape3D).disabled = not an
+
+
+func ziel(n: String) -> void:
+	_ziel = n
+	_raute.visible = n != ""
+	if n != "":
+		var o: Dictionary = _d.punkte[n].ort
+		var hoch: float = 2.25 if _d.punkt_person.has(n) else (o.y * 1.5 if o.r else o.y + 0.21) + 0.6
+		_raute.position = Vector3(o.x, hoch, o.z)
+
+
+func spricht(wer: String) -> void:
+	_raute.visible = _ziel != "" and wer == ""
+	for n: String in figuren:
+		figuren[n].spricht = figuren[n].person == wer and _stellen[n].visible
+
+
+func raum_bei(p: Vector2) -> Dictionary:
+	for r: Dictionary in _d.raeume:
+		if p.x >= r.x0 and p.x <= r.x1 and p.y >= r.z0 and p.y <= r.z1:
+			return r
+	return _d.raeume[0]
+
+
+func _process(_dt: float) -> void:
+	if _raute.visible:
+		_raute.rotation.y += _dt * 1.6
+		_raute.position.y += sin(Time.get_ticks_msec() * 0.004) * _dt * 0.12
