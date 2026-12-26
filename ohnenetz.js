@@ -1,6 +1,6 @@
 // Startet das Spiel auch dann, wenn das Netz ausfaellt. Mit Netz kommt immer alles frisch vom Server.
 // Der Vorrat wird erst angelegt, wenn das Spiel schon laeuft (siehe spiel.gd), und dann als Ganzes ersetzt.
-const FASSUNG = 'a068d6f97701b2e3', DATEIEN = ["./", "index.apple-touch-icon.png", "index.audio.position.worklet.js", "index.audio.worklet.js", "index.html", "index.icon.png", "index.js", "index.pck", "index.png", "index.wasm", "konfig.json"], NAME = 'spiel-' + FASSUNG
+const FASSUNG = '07a0f72e9da5f4dc', DATEIEN = ["./", "index.apple-touch-icon.png", "index.audio.position.worklet.js", "index.audio.worklet.js", "index.html", "index.icon.png", "index.js", "index.pck", "index.png", "index.wasm", "konfig.json"], NAME = 'spiel-' + FASSUNG
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(NAME)
   for (const d of DATEIEN) {
