@@ -19,6 +19,7 @@ GODOT=/Pfad/zu/Godot python3 werkzeuge/bauen.py
 node tests/spiel.mjs       # Demofassung durchspielen
 node tests/technik.mjs     # Technikprobe (?technik)
 node tests/netz.mjs        # langsames Netz, Start ohne Netz
+node tests/live.mjs        # nach dem Veröffentlichen: die echte Seite
 PAKET=… VORSPANN=… node tests/dauer.mjs   # Speicher darf bei Wiederholung nicht wachsen
 swiftc -O tests/safari.swift -o bau/safari && SAFARI=bau/safari node tests/spiel.mjs   # im Browserkern von Safari (macOS)
 ```

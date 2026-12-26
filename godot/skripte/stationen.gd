@@ -742,6 +742,7 @@ func _geraet() -> String:
 ## Aufruf einer Serverfunktion. null: keine Verbindung
 func _ruf(was: String, mit := {}) -> Variant:
 	var h := HTTPRequest.new()
+	h.accept_gzip = false  # im Browser ist die Antwort schon ausgepackt
 	h.timeout = 8
 	add_child(h)
 	mit.merge({"p_session": v.st.t.sitzung, "p_jeton": _geraet()})

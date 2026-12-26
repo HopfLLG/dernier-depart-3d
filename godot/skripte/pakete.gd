@@ -35,6 +35,7 @@ func server_da() -> bool:
 
 func _holen(url: String, kopf := PackedStringArray(), methode := HTTPClient.METHOD_GET, daten := "") -> Dictionary:
 	var h := HTTPRequest.new()
+	h.accept_gzip = false  # im Browser ist die Antwort schon ausgepackt
 	h.timeout = 420 if methode == HTTPClient.METHOD_GET else 45  # im Schulnetz laden viele Geraete gleichzeitig
 	add_child(h)
 	if h.request(url, kopf, methode, daten) != OK:

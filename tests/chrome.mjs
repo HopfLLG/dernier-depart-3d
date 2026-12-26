@@ -51,7 +51,8 @@ const TYP = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'applicat
 const server = createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); server_.geholt.push(u.pathname)
   if (server_.weg) return req.socket.destroy()
-  const json = (s, w) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(w)) }
+  // GitHub und Supabase komprimieren ihre Antworten. Der Browser packt sie aus, Godot darf es nicht noch einmal versuchen
+  const json = (s, w) => { const z = (req.headers['accept-encoding'] ?? '').includes('gzip'); res.writeHead(s, { 'content-type': 'application/json', ...(z ? { 'content-encoding': 'gzip' } : {}) }); res.end(z ? gzipSync(JSON.stringify(w)) : JSON.stringify(w)) }
   if (u.pathname === '/functions/v1/paket') {
     let t = ''; for await (const x of req) t += x
     if (!server_.an) return json(503, {})
