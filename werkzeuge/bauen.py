@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Baut die Web-Fassung nach bau/web und prueft sie. Aufruf: python3 werkzeuge/bauen.py
+Godot-Pfad ueber GODOT, sonst 'godot'."""
+import gzip, hashlib, json, os, shutil, subprocess, sys
+
+WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WEB = os.path.join(WURZEL, "bau", "web")
+GODOT = os.environ.get("GODOT", "godot")
+MB = 1_000_000
+# Oeffentlicher Anteil des Starts: 40 MB abzueglich 10 MB fuer das geschuetzte Startpaket
+GRENZE_START, GRENZE_KAPITEL = 30 * MB, 25 * MB
+
+
+def godot(*a):
+    r = subprocess.run([GODOT, "--headless", "--path", os.path.join(WURZEL, "godot"), *a], capture_output=True, text=True)
+    aus = r.stdout + r.stderr
+    schlimm = [z for z in aus.splitlines() if "SCRIPT ERROR" in z or "Parse Error" in z or z.startswith("ERROR")]
+    if r.returncode or schlimm:
+        sys.exit("Godot meldet Fehler:\n" + aus[-4000:])
+    return aus
+
+
+shutil.rmtree(WEB, ignore_errors=True)
+os.makedirs(WEB)
+godot("--import")
+print(godot("-s", os.path.join(WURZEL, "tests", "logik.gd")).split("godotengine.org")[-1].strip())
+godot("--export-release", "Web", os.path.join(WEB, "index.html"))
+godot("--export-pack", "Kapitel2", os.path.join(WEB, "kapitel2.pck"))
+
+konfig = json.load(open(os.path.join(WURZEL, "konfig.json")))
+konfig["kapitel"] = {}
+daten = open(os.path.join(WEB, "kapitel2.pck"), "rb").read()
+konfig["kapitel"]["kapitel2"] = {"sha256": hashlib.sha256(daten).hexdigest(), "groesse": len(daten)}
+json.dump(konfig, open(os.path.join(WEB, "konfig.json"), "w"))
+open(os.path.join(WEB, ".nojekyll"), "w").close()
+
+start = 0
+for n in sorted(os.listdir(WEB)):
+    d = open(os.path.join(WEB, n), "rb").read()
+    # GitHub Pages komprimiert Text und WebAssembly, .pck nicht
+    g = len(gzip.compress(d, 6)) if n.endswith((".wasm", ".js", ".html", ".json")) else len(d)
+    print(f"{n:42}{len(d) / MB:8.2f} MB  geladen {g / MB:6.2f} MB")
+    if n != "kapitel2.pck":
+        start += g
+print(f"Start zusammen: {start / MB:.1f} MB (Grenze {GRENZE_START / MB:.0f})")
+if start > GRENZE_START or len(daten) > GRENZE_KAPITEL:
+    sys.exit("Downloadziel ueberschritten")
+sys.exit(subprocess.run([sys.executable, os.path.join(WURZEL, "werkzeuge", "sperre.py")]).returncode)

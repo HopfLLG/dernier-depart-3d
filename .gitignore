@@ -1,0 +1,7 @@
+bau/
+bilder/
+godot/.godot/
+.DS_Store
+__pycache__/
+*.blend
+*.blend1
