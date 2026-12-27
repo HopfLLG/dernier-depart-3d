@@ -1,8 +1,11 @@
 // Klassenmodus gegen einen nachgebauten Server: anmelden, Karten teilen, Freigabe, Spuren, Bericht, Netzausfall.
-// Aufruf: VORSPANN=vorspann.zip DATEN=vorspann.json PAKET=drehbuch.zip node tests/klasse.mjs
+// Aufruf: VORSPANN=vorspann.zip DATEN=vorspann.json PAKET=drehbuch.zip WEGE=wege.json node tests/klasse.mjs
 import { readFileSync } from 'node:fs'
 import { ablauf, auftakt, basis, befehl, bild, bis, datei, finger, knopf, laden, p, pause, pruefe, server_ } from './chrome.mjs'
 const D = JSON.parse(readFileSync(process.env.DATEN)), T = D.zeugen, ich = T.wer[0], andere = T.wer[3]
+// Spielstaende aus dem kuerzesten Weg: vor und nach dem Ende von Kapitel 1, vor und nach dem Oeffnen der Kiste
+const weg = Object.values(JSON.parse(readFileSync(process.env.WEGE)))[0], nach = (w) => weg.find((x) => x.wahl === w).code
+const STAND = { vorher: weg.find((x) => x.wahl && !x.knoten).code, kapitel2: nach('chapitre2_neu'), rampe: nach('chapitre2'), fund: nach('bords_ok') }
 const s = { offen: false, karten: new Set(), rufe: [], bericht: null }
 server_.rpc = (fn, a) => {
   s.rufe.push(fn)
@@ -44,6 +47,29 @@ await ablauf(async () => {
   server_.an = false; await tippe('senden'); await pause(700); pruefe('Ohne Netz bleibt der Bericht stehen', (await p()).vorspann.t.teil === 'bericht'); server_.an = true
   await tippe('senden'); await auf('Ende', (x) => x.t.teil === 'ende'); await bild('k-ende')
   pruefe('Bericht kommt beim Server an', s.bericht?.p_carte1 === m && s.bericht?.p_carte2 === f && s.bericht?.p_session === '4711')
+  // Fertig: auf die anderen warten, spielen oder weiterfahren
+  const lies = async () => { for (let i = 0; i < 8 && (await p()).knoepfe.weiter; i++) { await knopf('weiter'); await pause(200) } }
+  await lies(); await pause(500); let w = await p(); await bild('k-pause')
+  pruefe('Nach dem Bericht wartet das Team, statt loszufahren', w.vorspann.szene === 'zeugen' && !!w.knoepfe.pause_kicker && !!w.knoepfe.zum_bahnhof)
+  await tippe('pause_kicker'); await bis('Kicker', (w) => w.bonus?.art === 'kicker'); await pause(500); await bild('k-kicker')
+  for (let i = 0; i < 6 && (await p()).bonus.szene; i++) { await knopf('szene_weiter'); await pause(200) }
+  await knopf('bonus_zu'); await bis('zurück', (w) => !w.bonus && w.knoepfe.zum_bahnhof); await bild('k-pause2')
+  await tippe('zum_bahnhof'); await lies(); await auf('Zugfahrt', (x) => x.szene === 'reise'); pruefe('Danach fährt der Zug', true)
+  // Im Museum: Flipper und Kisten erst nach der Aufgabe davor
+  const tasten = async (code) => { await knopf('stand'); await bis('Tasten', (w) => w.knoepfe.z_ok); for (const z of code.replaceAll('-', '')) await knopf('z_' + z); await knopf('z_ok') }
+  const hin = async (code, ort, geraet) => {
+    await laden('?probe', (w) => w.knoepfe.stand); await tasten(code); await bis('Spiel', (w) => w.im_spiel); if ((await p()).knoepfe.karte_zu) await knopf('karte_zu')
+    await befehl({ blick: ort, mit_ui: 1 }); await pause(700); await finger(...(await p()).geraete[geraet]); return bis('Antwort', (w) => w.bonus || w.offen)
+  }
+  const flur = [7.5, 0.4, 10.05, -1.2], rampe = [48.5, -2.6, 44.5, -3.6]
+  w = await hin(STAND.vorher, flur, 'flipper'); await bild('k-flipper-zu'); pruefe('Flipper ist vor dem Geständnis zu', !w.bonus && w.offen, w.zeile)
+  w = await hin(STAND.kapitel2, flur, 'flipper'); pruefe('Flipper ist nach dem Geständnis offen', w.bonus?.art === 'flipper')
+  w = await hin(STAND.rampe, rampe, 'kisten'); await bild('k-kisten-zu'); pruefe('Kisten sind vor dem Fund zu', !w.bonus && w.offen, w.zeile)
+  w = await hin(STAND.fund, rampe, 'kisten'); pruefe('Kisten sind nach dem Fund offen', w.bonus?.art === 'kisten')
+  // Neue Ermittlung allein: alles offen
+  await laden('?probe', (w) => w.knoepfe.neu); await knopf('neu'); await pause(400); if ((await p()).knoepfe.ja_neu) await knopf('ja_neu'); await auftakt(); await pause(2500)  // der Browser sichert mit Verzoegerung
+  w = await hin(STAND.vorher, flur, 'flipper'); pruefe('Allein ist der Flipper immer offen', w.bonus?.art === 'flipper')
+  await laden('?probe', (w) => w.knoepfe.neu); await knopf('neu'); await pause(400); if ((await p()).knoepfe.ja_neu) await knopf('ja_neu'); await auftakt()
   // Zweiter Durchgang: Ausfall in der Teamphase, alleine zu Ende
   await befehl({ klasse: basis.slice(0, -1), vorspann: { szene: 'zeugen', station: D.schule.tisch, gesehen: [], t: { teil: 'leiste', klasse: true, sitzung: '4711', team: 'Monet', rolle: ich, rang: 0, fragen: [], karten: Object.values(T.karten).filter((k) => k.temoin === ich).map((k) => k.id), spuren: [] } } })
   await bis('Teamkarten', (w) => w.vorspann?.t?.teil === 'leiste' && w.vorspann.tafel); await pause(5000); server_.an = false

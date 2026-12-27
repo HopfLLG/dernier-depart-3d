@@ -495,7 +495,13 @@ func carnet(notizen: Array, d: Dictionary, akte: Dictionary, stempel := false) -
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_theme_constant_override("separation", 10)
 	r.add_child(l)
-	if notizen.is_empty():
+	if d.has("zeugen_carnet"):
+		_zeile(l, _beide(d.zeugen_carnet.titre).replace("\n", "  ·  "), 19, AKZENT)
+		for z: Dictionary in d.zeugen_carnet.notes:
+			_zeile(l, "–  " + typo(z.fr), 21)
+			if de:
+				_zeile(l, "     " + str(z.de), 17, LEISE)
+	elif notizen.is_empty():
 		_zeile(l, "Le carnet est encore vide." + ("\nDas Notizbuch ist noch leer." if de else ""))
 	for rubrik: String in d.rubriken:
 		var hier := notizen.filter(func(n: String) -> bool: return d.notizen[n].rubrique == rubrik)

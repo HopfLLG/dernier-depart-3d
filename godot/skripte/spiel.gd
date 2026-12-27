@@ -425,6 +425,7 @@ func _vorspann_bauen() -> void:
 func _vorspann_an(weiter_: bool) -> void:
 	if not weiter_:
 		_xp_leeren(["vorspann", "fall", "bonus"])
+		Speicher.schreiben("klasse", {})
 	_vorspann_bauen()
 	vorspann.fertig.connect(_vorspann_fertig)
 	vorspann.beginnen(weiter_)
@@ -670,7 +671,11 @@ func _getippt(punkt: Vector2) -> void:
 		var o := Vector2(k.position.x, k.position.z)
 		_hingehen(o, 1.7, 1.35, func() -> void:
 			spieler.schaue(o)
-			bonus_auf(k.get_meta("bonus")))
+			var zu := _bonus_zu(k.get_meta("bonus"))
+			if zu.is_empty():
+				bonus_auf(k.get_meta("bonus"))
+			else:
+				_gag(zu))
 	elif k.has_meta("boden"):
 		_hingehen(Vector2(t.position.x, t.position.z), 0, 0, Callable())
 
@@ -708,6 +713,15 @@ func _angekommen() -> void:
 	_dann = Callable()
 	if d.is_valid():
 		d.call()
+
+
+## Im Klassenmodus oeffnet ein Bonusspiel erst, wenn die Aufgabe davor geschafft ist. Sonst ist es immer offen.
+## Gibt den Hinweis zurueck, solange es zu ist. Merker und Hinweis stehen im Paket.
+func _bonus_zu(n: String) -> Array:
+	var b: Dictionary = kern.d.get("bonus", {}).get(n, {})
+	if demo or not b.has("frei") or not Speicher.lesen("klasse").get("an", false) or b.frei in e.flags:
+		return []
+	return b.zu
 
 
 ## Bonusspiel ueber dem Bild. Der Fall wartet, auch die Zeit in der Bilanz steht still
@@ -910,7 +924,7 @@ func _zeigen() -> void:
 	_kiste()
 	var z: Dictionary = kern.ziel(e)
 	_raum = welt.raum_bei(spieler.ort).nom
-	ui.kopf(_raum, Kern.uhr(e.minutes), Fenster.klar(z.fr) + ("\n" + str(z.de) if regler.de else "") if f.is_empty() else "", e.notes.size(), _neue_notiz)
+	ui.kopf(_raum, Kern.uhr(e.minutes), Fenster.klar(z.fr) + ("\n" + str(z.de) if regler.de else "") if f.is_empty() else "", e.notes.size() + kern.d.get("zeugen_carnet", {}).get("notes", []).size(), _neue_notiz)
 	if f.is_empty():
 		ui.dialog({})
 		welt.spricht("")

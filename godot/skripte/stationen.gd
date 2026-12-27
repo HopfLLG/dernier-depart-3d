@@ -3,6 +3,7 @@ extends Node
 ## Texte, Loesungen und Reihenfolgen stehen im geschuetzten Paket.
 
 const Bildnis := preload("res://skripte/bildnis.gd")
+const Bonus := preload("res://skripte/bonus.gd")
 const PARALLEL := 4.0  ## Sekunden zwischen zwei Abfragen im Klassenmodus
 
 var v: Node3D
@@ -35,7 +36,11 @@ func oeffnen(szene: String) -> void:
 	else:
 		var a: Dictionary = {"intro": s.debut, "modus": [s.debut[1]], "anmelden": [s.debut[1]], "fragen": [s.dossier], "warten": [s.mesIndices, s.attendre],
 			"leiste": [s.mur], "spuren": [s.pistes], "bericht": [s.rapport], "ende": [s.fin]}
-		_sag(a[v.st.t.teil], v.reise.bind(false) if v.st.t.teil == "ende" else Callable())
+		var ende: bool = v.st.t.teil == "ende"
+		if ende and v.st.t.klasse:
+			_sag([s.get("pause", s.envoye)])
+		else:
+			_sag(a[v.st.t.teil], v.reise.bind(false) if ende else Callable())
 
 
 func zeigen() -> void:
@@ -419,6 +424,10 @@ func _zeugen() -> void:
 			_bericht(l)
 		"ende":
 			_bericht_text(_kasten(l), t.bericht)
+			# Mit der Klasse: Wer fertig ist, wartet hier auf die anderen und darf spielen
+			if t.klasse:
+				_knopf(l, "pause_kicker", Bonus.TEXTE.kicker[0], func() -> void: v.spiel.bonus_auf("kicker")).custom_minimum_size.y = 70
+				_knopf(l, "zum_bahnhof", x.bahnhof, func() -> void: _sag([d.saetze.fin], v.reise.bind(false))).custom_minimum_size.y = 70
 
 
 func _teil(neu: String, satz: Variant = null) -> void:
@@ -448,6 +457,7 @@ func _ohne_klasse() -> void:
 
 func _allein() -> void:
 	v.st.t.merge({"klasse": false, "rang": 0, "karten": [], "fragen": []}, true)
+	v.Speicher.schreiben("klasse", {})
 	_meldung = ""
 	_teil("fragen", v.d.zeugen.saetze.dossier)
 
@@ -687,7 +697,7 @@ func _bericht(l: Node) -> void:
 				v.klang.signal_("hilfe")
 				_xp("form", false)
 				_fehler += 1
-				_sag([d.saetze.formeFaux])
+				_sag([d.saetze.get("formeImparfait", d.saetze.formeFaux) if d.karten[id].get("imparfait", false) else d.saetze.formeFaux])
 				if _fehler >= 2:
 					_setze("form", 0))
 	elif not _wahl.has("inconnu"):
@@ -732,7 +742,10 @@ func _senden() -> void:
 	t.teil = "ende"
 	v.merken()
 	zeigen()
-	_sag([s.envoye if t.klasse else s.envoyeLocal, s.fin], v.reise.bind(false))
+	if t.klasse:
+		_sag([s.envoye] + ([s.pause] if s.has("pause") else []))
+	else:
+		_sag([s.envoyeLocal, s.fin], v.reise.bind(false))
 
 
 # --- Klassenmodus ---
@@ -783,6 +796,7 @@ func _beitreten() -> void:
 		v.klang.signal_("richtig")
 		_meldung = ""
 		t.merge({"karten": [], "fragen": []}, true)
+		v.Speicher.schreiben("klasse", {"an": true})
 		_teil("fragen", v.d.zeugen.saetze.dossier)
 		return
 	v.klang.signal_("hilfe")
