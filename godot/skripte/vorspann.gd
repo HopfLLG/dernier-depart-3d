@@ -59,6 +59,7 @@ var _ton := AudioStreamPlayer.new()
 var tonstueck := ""
 var _druck := Vector2.INF
 var _finger := -10000
+var _finger_nr := 0  ## wie in spieler.gd: Nummern sind auf dem iPad beliebig
 var _reise: Control
 var _bahnhof: TextureRect
 var _bilanz := ""
@@ -732,7 +733,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		_finger = Time.get_ticks_msec()
-		if e.index != 0:
+		if e is InputEventScreenTouch and e.pressed:
+			_finger_nr = e.index
+		if e.index != _finger_nr:
 			return
 	elif not e is InputEventMouse or e.device == InputEvent.DEVICE_ID_EMULATION or Time.get_ticks_msec() - _finger < 1000:
 		return

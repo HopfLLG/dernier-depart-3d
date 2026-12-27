@@ -25,6 +25,7 @@ var _druck := Vector2.INF
 var _letzte := Vector2.ZERO
 var _druck_zeit := 0
 var _finger_zeit := -10000
+var _finger_nr := 0  ## Safari nummeriert Finger beliebig, nicht ab 0. Der zuletzt aufgesetzte zaehlt
 var _wischt := false
 var _takt := 0.0
 
@@ -36,11 +37,17 @@ func _unhandled_input(e: InputEvent) -> void:
 	# Finger kommen als Beruehrung und zusaetzlich als nachgeahmte Maus an. Nur eins davon darf zaehlen.
 	if e is InputEventScreenTouch:
 		_finger_zeit = Time.get_ticks_msec()
-		if e.index == 0:
+		if e.pressed:
+			_finger_nr = e.index
+		elif e.index != _finger_nr:
+			return
+		if e.canceled:
+			_druck = Vector2.INF
+		else:
 			_taste(e.pressed, e.position)
 	elif e is InputEventScreenDrag:
 		_finger_zeit = Time.get_ticks_msec()
-		if e.index == 0:
+		if e.index == _finger_nr:
 			_ziehen(e.position, true)
 	elif e.device == InputEvent.DEVICE_ID_EMULATION or Time.get_ticks_msec() - _finger_zeit < 1000:
 		return

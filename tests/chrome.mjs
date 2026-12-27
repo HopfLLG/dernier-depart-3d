@@ -167,6 +167,12 @@ export async function datei(pfad) {
 export const befehl = (b) => js(`window.__befehl = ${JSON.stringify(b)}`)
 
 await sende('Runtime.enable'); await sende('Page.enable')
+// Safari auf dem iPad nummeriert die Finger fortlaufend mit grossen Zahlen, Chrome faengt immer bei 0 an
+if (!SAFARI) await sende('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+  const nr = Object.getOwnPropertyDescriptor(Touch.prototype, 'identifier').get; let n = 481516
+  addEventListener('touchstart', () => n++, true)
+  Object.defineProperty(Touch.prototype, 'identifier', { get() { return n + nr.call(this) } })
+})()` })
 await sende('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
 await sende('Emulation.setDeviceMetricsOverride', { width: 1080, height: 810, deviceScaleFactor: LANGSAM ? 0.5 : Number(process.env.DICHTE ?? 2), mobile: true })
 
