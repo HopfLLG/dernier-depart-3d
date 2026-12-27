@@ -33,3 +33,8 @@ Mit einem eigenen Paket: `tests/wege.gd` sucht die Handlungen bis zum Ende, `tes
 Lizenzen der Engine und ihrer Bestandteile schreibt der Build nach `LIZENZEN.txt`.
 
 `konfig.json` enthält Adresse und öffentlichen Schlüssel des Servers für den Klassencode, nie den service_role-Schlüssel. Ohne Eintrag lässt sich ein Paket über „Paketdatei öffnen“ laden. `?probe` in der Adresse gibt den Zustand für die Tests aus.
+
+## Bonusspiele und XP
+
+- `skripte/bonus.gd` (Flipper, Kicker, Kisten stapeln) und `skripte/geraete.gd` (Automaten im Raum). Freiwillig, ohne Einfluss auf den Spielstand. Tests: `tests/bonus.gd`, `tests/bonus.mjs`, Kicker mit `TEIL=kicker`.
+- `skripte/erfahrung.gd`: XP je Aufgabe 100, 60, 30, 10 nach Zahl der Fehler. Nur auf dem Gerät gespeichert, nicht im Spielstand-Code. Test: `tests/xp.mjs`, dazu `tests/durchspielen.mjs`.

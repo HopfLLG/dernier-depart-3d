@@ -13,6 +13,7 @@ const PAKET := "drehbuch"
 const Vorspann := preload("res://skripte/vorspann.gd")
 const Auftakt := preload("res://skripte/auftakt.gd")
 const Bonus := preload("res://skripte/bonus.gd")
+const Erfahrung := preload("res://skripte/erfahrung.gd")
 const STIMMEN := "stimmen"
 const VORSPANN := "vorspann"
 const NAMEN := {"vorspann": "Prologue", "stimmen": "Voix"}
@@ -62,6 +63,7 @@ var vorspann: Node3D
 var _vorspann_daten := {}
 var auftakt: Node3D
 var bonus: Control
+var xp := Erfahrung.new()
 var _passer := ""
 var _fehlt := {}        ## Pakete, die es auf dem Server nicht gibt
 
@@ -307,6 +309,10 @@ func _laden(roh: PackedByteArray, dateien: Dictionary) -> void:
 	spieler.sanft = regler.ruhig
 	welt.stimmung.ruhig(regler.ruhig)
 	_kreis_bauen()
+	xp.laden(demo)
+	ui.xp = xp.summe()
+	if not xp.neu.is_connected(_xp_neu):
+		xp.neu.connect(_xp_neu)
 	e = kern.neu()
 	_ort_setzen()
 	_welt_neu()
@@ -417,6 +423,8 @@ func _vorspann_bauen() -> void:
 
 
 func _vorspann_an(weiter_: bool) -> void:
+	if not weiter_:
+		_xp_leeren(["vorspann", "fall"])
 	_vorspann_bauen()
 	vorspann.fertig.connect(_vorspann_fertig)
 	vorspann.beginnen(weiter_)
@@ -455,12 +463,43 @@ func _passer_zahl(z: String) -> void:
 	ui.ueberspringen_feld(vorspann.d.text.ueberspringen, vorspann.d.text.ueberspringen_wer, _passer, ui._beide(vorspann.d.text.falsch) if falsch else "")
 
 
-func _bilanz() -> String:
+func _bilanz(schluss := false) -> String:
 	var m := maxi(1, roundi((Time.get_ticks_msec() - _beginn) / 60000.0))
-	return "%d min · %d aide%s" % [m, _hilfen, "" if _hilfen == 1 else "s"]
+	var t := "%d min · %d aide%s · %d XP" % [m, _hilfen, "" if _hilfen == 1 else "s", xp.summe()]
+	var b := xp.bericht() if schluss else {}
+	if b.is_empty():
+		return t
+	return "%s : %d XP\nSans faute : %d sur %d" % [b.rang.fr, b.xp, b.gut, b.von] + ("\n%s, fehlerfrei: %d von %d" % [b.rang.de, b.gut, b.von] if regler.de else "")
+
+
+func _xp_neu(n: int) -> void:
+	ui.xp = xp.summe()
+	ui.xp_zeigen(n, regler.ruhig)
+
+
+func _xp_leeren(teile: Array) -> void:
+	xp.leeren(teile)
+	ui.xp = xp.summe()
+
+
+## Antwort im Fall werten. Nur echte Aufgaben zaehlen: Es muss auch eine falsche Antwort geben.
+func _xp_werten(id: String, ton: String) -> void:
+	if ton not in ["ok", "aide"] or not kern.antworten(e, f.knoten).any(func(a: Dictionary) -> bool: return a.get("ton", "") == "aide"):
+		return
+	# In einem Knoten koennen mehrere Aufgaben stecken (t1_A, t2_B ...)
+	var aufgabe: String = f.knoten + ("/" + id.get_slice("_", 0) if kern.d.noeuds[f.knoten].get("karten", "") != "" else "")
+	if ton == "ok":
+		xp.richtig("fall", aufgabe)
+	else:
+		xp.daneben("fall", aufgabe)
 
 
 func _spielen(stand: Dictionary, geht_weiter := false) -> void:
+	# Ein Code von einem anderen Geraet bringt keine XP mit. Der eigene Stand behaelt seine.
+	if not geht_weiter:
+		var alt: Variant = _gespeichert()
+		if stand.flags.is_empty() or alt == null or kern.kapitel(alt) != kern.kapitel(stand):
+			_xp_leeren(["fall"])
 	e = stand
 	f = {}
 	gehalten = ""
@@ -763,7 +802,7 @@ func _waehlen(id: String) -> void:
 		vorspann.waehlen(id)
 		return
 	if id == "zug" and not f.is_empty():
-		_rueckfahrt(_bilanz())
+		_rueckfahrt(_bilanz(true))
 		return
 	if f.is_empty() or f.knoten == null or not _letzte():
 		return
@@ -780,6 +819,7 @@ func _waehlen(id: String) -> void:
 		_signal("hilfe")
 	elif ton == "ok":
 		_signal("richtig")
+	_xp_werten(id, ton)
 	var r: Dictionary = kern.waehlen(e, f.knoten, id)
 	_aendern(r.e)
 	_oeffnen(r.knoten, r.antwort + (kern.zeilen(e, r.knoten) if r.knoten != null else []), r.antwort.size(), ton)
@@ -952,7 +992,7 @@ func _process(dt: float) -> void:
 	_uhr = 0
 	if im_spiel and f.is_empty() and welt.raum_bei(spieler.ort).nom != _raum:
 		_raum = welt.raum_bei(spieler.ort).nom
-		ui.ort.text = "%s   %s" % [Fenster.typo(_raum), Kern.uhr(e.minutes)]
+		ui.kopfzeile(_raum, Kern.uhr(e.minutes))
 	if _probe:
 		_melden()
 
@@ -968,7 +1008,7 @@ func _melden() -> void:
 	if b:
 		var w: Dictionary = JSON.parse_string(str(b))
 		if w.has("rueckfahrt"):
-			_rueckfahrt(_bilanz())
+			_rueckfahrt(_bilanz(true))
 		if w.has("vorspann") and vorspann:
 			Speicher.schreiben(Vorspann.MERK, w.vorspann)
 			_vorspann_weg()
@@ -1009,7 +1049,7 @@ func _melden() -> void:
 		"geht": not spieler.pfad.is_empty(), "stellen": stellen, "geraete": geraete, "im_spiel": im_spiel, "karte": _karte, "e": e, "ziel": kern.ziel(e).point, "raute": welt._raute.visible,
 		"knoten": f.get("knoten"), "zeile": f.zeilen[f.i].fr if not f.is_empty() and f.zeilen.size() else "", "offen": not f.is_empty(),
 		"unterkante": ui._dialog.get_global_rect().end.y if ui._dialog.visible else 0.0, "oberkante": ui._dialog.global_position.y if ui._dialog.visible else 0.0,
-		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "stimme": klang.spricht(), "mund": klang.mund(), "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo, "auftakt": auftakt._t if auftakt else -1.0, "vorspann": vorspann.zustand() if vorspann else null, "bonus": bonus.zustand() if bonus else null}), true)
+		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "stimme": klang.spricht(), "mund": klang.mund(), "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo, "auftakt": auftakt._t if auftakt else -1.0, "vorspann": vorspann.zustand() if vorspann else null, "xp": xp._w, "xp_summe": xp.summe(), "bonus": bonus.zustand() if bonus else null}), true)
 
 
 func _knopforte() -> Dictionary:

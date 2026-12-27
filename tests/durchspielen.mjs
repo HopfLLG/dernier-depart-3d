@@ -35,6 +35,8 @@ await ablauf(async () => {
     await bis('Hilfe', (w) => w.im_spiel && w.knoepfe.karte_zu); await knopf('karte_zu'); await pause(200)
     // auf dem zweiten Weg mit deutscher Hilfe: Die Fenster sind dann am groessten
     if (weg !== Object.keys(wege)[0]) await knopf('deutsch')
+    // XP nachrechnen: 100, 60, 30, 10 je nach Fehlern davor. Der Vorspann ist hier uebersprungen
+    pruefe('XP beginnen bei null', (await p()).xp_summe === 0)
     let falsch = 0, i = 0
     for (const s of schritte) {
       i++
@@ -54,6 +56,8 @@ await ablauf(async () => {
       if (w.code !== s.code || (w.knoten ?? null) !== s.knoten) { falsch++; console.log(`        Schritt ${i}: ${w.code} statt ${s.code}, ${w.knoten} statt ${s.knoten}`) }
     }
     await lesen(); await pause(200); await bild(`${weg}-ende`)
+    { const w = await p(), x = Object.values(w.xp.fall), soll = x.reduce((s, [f, n]) => s + (n ? [100, 60, 30, 10][Math.min(f, 3)] : 0), 0)
+      console.log('        XP', w.xp_summe, JSON.stringify(w.xp.fall)); pruefe('XP stimmen', w.xp_summe === soll && x.length > 10) }
     if (process.env.VORSPANN) pruefe('Am Ende geht es zum Zug', !!(await p()).knoepfe.wahl_zug)
     console.log('        Ruckler:', JSON.stringify(await js('window.__ruck')))
     pruefe(`Weg ${weg}: ${schritte.length} Handlungen bis zum Ende, jeder Spielstand stimmt`, falsch === 0)

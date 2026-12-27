@@ -37,6 +37,16 @@ var _eingabe := ""
 var _ladestand: Label
 
 
+var xp := 0:
+	set(n):
+		xp = n
+		if ort:
+			kopfzeile(_raum, _uhr)
+var _raum := ""
+var _uhr := ""
+var _xp_schild: Label
+
+
 func _ready() -> void:
 	grund()
 	_kopf = Control.new()
@@ -165,7 +175,7 @@ func _leeren(k: Node) -> void:
 
 func kopf(raum: String, uhr: String, ziel_text: String, notizen: int, neu: bool) -> void:
 	_kopf.visible = true
-	ort.text = "%s   %s" % [typo(raum), uhr]
+	kopfzeile(raum, uhr)
 	ziel.text = ziel_text
 	ziel.visible = ziel_text != ""
 	knoepfe.carnet.text = "Carnet %d" % notizen
@@ -173,6 +183,39 @@ func kopf(raum: String, uhr: String, ziel_text: String, notizen: int, neu: bool)
 	markieren(knoepfe.deutsch, de)
 	knoepfe.carnet.visible = true
 	passer(false)
+
+
+func kopfzeile(raum: String, uhr: String) -> void:
+	_raum = raum
+	_uhr = uhr
+	ort.text = "%s   %s" % [typo(raum), uhr] + ("   %d XP" % xp if xp > 0 else "")
+
+
+## "+100 XP" steigt kurz unter der Kopfzeile auf
+func xp_zeigen(n: int, ruhig: bool) -> void:
+	if is_instance_valid(_xp_schild):
+		_xp_schild.queue_free()
+	var l := Label.new()
+	_xp_schild = l
+	l.text = "+%d XP" % n
+	l.add_theme_font_size_override("font_size", 30)
+	l.add_theme_color_override("font_color", Color(0.45, 0.34, 0.12))
+	l.add_theme_stylebox_override("normal", _kasten(Color(1.0, 0.92, 0.68, 0.96), 20, 20, Color(0.90, 0.76, 0.42)))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.z_index = 50
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	l.anchor_left = 0.82
+	l.anchor_right = 0.82
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	l.offset_top = 76
+	wurzel.add_child(l)
+	var t := l.create_tween()
+	if not ruhig:
+		l.offset_top = 104
+		t.tween_property(l, "offset_top", 76.0, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	t.tween_interval(1.5)
+	t.tween_property(l, "modulate:a", 0.0, 0.4)
+	t.tween_callback(l.queue_free)
 
 
 func passer(an: bool) -> void:
@@ -497,6 +540,7 @@ func hilfe() -> void:
 			["Glissez : vous regardez autour de vous.", "Wischen: Ihr schaut euch um."],
 			["Touchez une personne ou un objet : vous lui parlez ou vous le regardez.", "Person oder Gegenstand antippen: ansprechen oder ansehen."],
 			["Le losange jaune montre où aller.", "Die gelbe Raute zeigt, wohin es geht."],
+			["Une bonne réponse du premier coup : 100 XP. Après une erreur, un peu moins.", "Gleich richtig: 100 XP. Nach einem Fehler etwas weniger."],
 			["Touchez un mot orange pour voir sa traduction.", "Ein oranges Wort antippen: Die Übersetzung erscheint."]]:
 		_zeile(v, typo(z[0]), 21)
 		_zeile(v, z[1], 17, LEISE)

@@ -735,7 +735,8 @@ func _brief() -> void:
 	absatz.call(b.fin)
 	ui._zeile(l, b.signature, 28, blau).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if _bilanz != "":
-		ui._zeile(l, _bilanz, 17, ui.LEISE)
+		var z0: Label = ui._zeile(l, _bilanz, 22, ui.AKZENT)
+		z0.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var z := HBoxContainer.new()
 	z.add_theme_constant_override("separation", 10)
 	l.add_child(z)

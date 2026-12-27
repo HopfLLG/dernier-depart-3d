@@ -8,6 +8,7 @@ const PARALLEL := 4.0  ## Sekunden zwischen zwei Abfragen im Klassenmodus
 var v: Node3D
 var bildnis: SubViewport
 var _fehler := 0
+var _getadelt := false  ## zuletzt stand ein Hinweis auf einen Fehler da
 var _zeigt = null       ## hervorgehobene Loesung
 var _blatt := 1         ## aufgeschlagener Artikel
 var _wahl := {}         ## halb fertiger Bericht
@@ -137,9 +138,23 @@ class Lautsprecher extends Control:
 			draw_arc(m + Vector2(-1, 0), 11.0 + k * 9.0, -0.85, 0.85, 20, Color(w, a), 4, true)
 
 
+func _xp(aufgabe: String, gut: bool) -> void:
+	if gut:
+		v.spiel.xp.richtig("vorspann", aufgabe)
+		# Das „Non ...“ von vorhin soll nicht unter der richtigen Antwort stehen bleiben
+		if _getadelt and not v._danach.is_valid():
+			v.offen = false
+			v.zeigen()
+		_getadelt = false
+	else:
+		_getadelt = true
+		v.spiel.xp.daneben("vorspann", aufgabe)
+
+
 ## Erst noch einmal versuchen, dann ein Stichwort, dann die Loesung zeigen
-func _daneben(nochmal: Dictionary, tipp: Dictionary, loesung: Dictionary, was: Variant) -> void:
+func _daneben(aufgabe: String, nochmal: Dictionary, tipp: Dictionary, loesung: Dictionary, was: Variant) -> void:
 	v.klang.signal_("hilfe")
+	_xp(aufgabe, false)
 	_fehler += 1
 	if _fehler >= 3:
 		_zeigt = was
@@ -147,8 +162,9 @@ func _daneben(nochmal: Dictionary, tipp: Dictionary, loesung: Dictionary, was: V
 	zeigen()
 
 
-func _richtig() -> void:
+func _richtig(aufgabe: String) -> void:
 	v.klang.signal_("richtig")
+	_xp(aufgabe, true)
 	_fehler = 0
 	_zeigt = null
 
@@ -247,9 +263,9 @@ func _artikel_wahl(n: int) -> void:
 	var s: Dictionary = v.d.zeitung.saetze
 	var a: Dictionary = v.d.zeitung.artikel[z.k]
 	if n != int(a.n):
-		_daneben(s.pasArticle, a.indice, s.voilaArticle, int(a.n))
+		_daneben("artikel/%d" % a.n, s.pasArticle, a.indice, s.voilaArticle, int(a.n))
 		return
-	_richtig()
+	_richtig("artikel/%d" % a.n)
 	v.ton_aus()
 	z.fertig.append(a.n)
 	z.k += 1
@@ -266,6 +282,7 @@ func _bogen_wahl(n: int) -> void:
 	var f: Dictionary = v.d.zeitung.bogen[z.k]
 	if n != int(f.bonne):
 		v.klang.signal_("hilfe")
+		_xp("bogen/" + str(f.id), false)
 		_fehler += 1
 		_blatt = int(f.article)
 		if _fehler >= 2:
@@ -273,7 +290,7 @@ func _bogen_wahl(n: int) -> void:
 		_sag([s.voilaReponse if _fehler >= 2 else s.relire[str(int(f.article))]])
 		zeigen()
 		return
-	_richtig()
+	_richtig("bogen/" + str(f.id))
 	z.antworten[f.id] = n
 	z.k += 1
 	if z.k == v.d.zeitung.bogen.size():
@@ -295,9 +312,10 @@ func _bild_wahl(id: String) -> void:
 		var g: Dictionary = liste.filter(func(y: Dictionary) -> bool: return y.id == id)[0]
 		if g.has("pasCelui"):
 			v.klang.signal_("hilfe")
+			_xp("welches", false)
 			_sag([g.pasCelui])
 			return
-		_richtig()
+		_richtig("welches")
 		z.teil = "ende"
 		v.merken()
 		_sag([s.trouve, s.fin], _zu_den_zeugen)
@@ -305,9 +323,9 @@ func _bild_wahl(id: String) -> void:
 		return
 	var t: Dictionary = liste[z.k]
 	if id != t.id:
-		_daneben(s.pasTableau, t.indice, s.voilaTableau, t.id)
+		_daneben("guide/" + str(t.id), s.pasTableau, t.indice, s.voilaTableau, t.id)
 		return
-	_richtig()
+	_richtig("guide/" + str(t.id))
 	v.ton_aus()
 	z.fertig.append(t.texte)
 	z.k += 1
@@ -501,6 +519,7 @@ func _art(id: String, a: String) -> void:
 	var c: Dictionary = v.d.zeugen.karten[id]
 	if a != c.type:
 		v.klang.signal_("hilfe")
+		_xp("art/" + id, false)
 		_fehler = _fehler + 1 if _wahl.get("art") == id else 1
 		_wahl.art = id
 		if _fehler >= 2:
@@ -508,7 +527,7 @@ func _art(id: String, a: String) -> void:
 		_sag([s.typeVoila] if _fehler >= 2 else [s.typeFaux, v.d.zeugen.arten[c.type].aide])
 		zeigen()
 		return
-	_richtig()
+	_richtig("art/" + id)
 	t.karten.append(id)
 	v.merken()
 	if t.klasse:
@@ -604,6 +623,7 @@ func _spur(nr: int, o: Dictionary) -> void:
 			return
 		ok = a == "juste"
 	v.klang.signal_("richtig" if ok else "hilfe")
+	_xp("spur/%d" % nr, ok)
 	if ok:
 		if float(nr) not in t.spuren:  # die Standabfrage kann schneller gewesen sein
 			t.spuren.append(float(nr))
@@ -661,9 +681,11 @@ func _bericht(l: Node) -> void:
 		for n: int in [[1, 0, 2], [2, 1, 0], [0, 2, 1]][id.unicode_at(1) % 3]:
 			_knopf(l, "form_%d" % n, d.karten[id].aussi[n], func() -> void:
 				if n == 0:
+					_xp("form", true)
 					_setze("form", 0)
 					return
 				v.klang.signal_("hilfe")
+				_xp("form", false)
 				_fehler += 1
 				_sag([d.saetze.formeFaux])
 				if _fehler >= 2:
