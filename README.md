@@ -37,4 +37,5 @@ Lizenzen der Engine und ihrer Bestandteile schreibt der Build nach `LIZENZEN.txt
 ## Bonusspiele und XP
 
 - `skripte/bonus.gd` (Flipper, Kicker, Kisten stapeln) und `skripte/geraete.gd` (Automaten im Raum). Freiwillig, ohne Einfluss auf den Spielstand. Tests: `tests/bonus.gd`, `tests/bonus.mjs`, Kicker mit `TEIL=kicker`.
+- `skripte/bonusszene.gd`: Szene und Frage zum Bonusspiel. Texte nur im geschützten Paket (`bonus` in `drehbuch.json`), ohne sie laufen die Spiele für sich.
 - `skripte/erfahrung.gd`: XP je Aufgabe 100, 60, 30, 10 nach Zahl der Fehler. Nur auf dem Gerät gespeichert, nicht im Spielstand-Code. Test: `tests/xp.mjs`, dazu `tests/durchspielen.mjs`.

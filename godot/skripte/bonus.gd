@@ -11,15 +11,24 @@ const TEXTE := {
 const TINTE := Color(0.25, 0.22, 0.30)
 const HELL := Color(0.99, 0.97, 0.94)
 
+const Szene := preload("res://skripte/bonusszene.gd")
+
 var art := ""
 var feld: Feld
 var _ui: Node
 var _klang: Node
 var _hinweis: Label
+var _spiel: Node
+var _d := {}            ## Rahmengeschichte aus dem Paket, leer ohne
+var _szene: Szene
+var _gefragt := false   ## die Frage kam in dieser Sitzung schon
+var _runde := 0
 
 
 func bauen(spiel: Node, welches: String) -> void:
 	art = welches
+	_spiel = spiel
+	_d = spiel.kern.d.get("bonus", {}).get(art, {})
 	_ui = spiel.ui
 	_klang = spiel.klang
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -44,11 +53,12 @@ func bauen(spiel: Node, welches: String) -> void:
 	feld.offset_top = 70
 	feld.offset_bottom = -44
 	feld.rekord = int(Speicher.lesen("bonus").get(art, 0))
+	feld.geschichte(_d)
 	feld.laut.connect(func(n: String) -> void: _klang.signal_(n))
 	feld.ende.connect(_ende)
 	add_child(feld)
 	_ui._knopf(kopf, "bonus_neu", "Rejouer", neu, 120)
-	_ui._knopf(kopf, "bonus_zu", "Quitter", func() -> void: zu.emit(), 120)
+	_ui._knopf(kopf, "bonus_zu", "Quitter", _hinaus, 120)
 	add_child(kopf)
 	_hinweis = Label.new()
 	_hinweis.text = _ui.typo(_ui._beide(TEXTE[art][1]).replace("\n", "  ·  "))
@@ -60,9 +70,57 @@ func bauen(spiel: Node, welches: String) -> void:
 	_hinweis.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_hinweis)
 	neu()
+	if _offen():
+		_szene_an(_d.avant, {}, {"fr": "Jouer", "de": "Spielen"})
+
+
+## Die Geschichte dazu gibt es einmal je Ermittlung
+func _offen() -> bool:
+	return not _d.is_empty() and not _spiel.xp.geloest("bonus", art)
+
+
+func _szene_an(saetze: Array, frage: Dictionary, knopf: Dictionary) -> void:
+	_szene_weg()
+	feld.finger.clear()
+	feld.process_mode = Node.PROCESS_MODE_DISABLED
+	_szene = Szene.new()
+	add_child(_szene)
+	_szene.bauen(_spiel, _d, saetze, frage, knopf)
+	_szene.weg.connect(_szene_weg)
+	_szene.gewertet.connect(func(gut: bool) -> void: _spiel.bonus_werten(art, gut))
+
+
+func _szene_weg() -> void:
+	if is_instance_valid(_szene):
+		_szene.abbauen()
+	_szene = null
+	feld.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## Wer mitgespielt hat, bekommt danach die Frage, auch ohne Rekord
+func _nachher() -> void:
+	if not _offen() or _gefragt or not feld.gespielt():
+		return
+	_gefragt = true
+	var fall: String = feld.fall()
+	var frage: Dictionary = _d.question.get(fall, _d.question.get("*", {})).duplicate(true)
+	if _d.has("titres"):
+		frage.choix = feld.antworten()
+	_szene_an(_d.apres[fall] + _d.get("suite", []), frage, {"fr": "Retour au jeu", "de": "Zurück zum Spiel"})
+
+
+func _hinaus() -> void:
+	if not is_instance_valid(_szene):
+		_nachher()
+		if is_instance_valid(_szene):
+			return
+	zu.emit()
 
 
 func neu() -> void:
+	_szene_weg()
+	_gefragt = false
+	_runde += 1
 	for n in ["bonus_1", "bonus_2"]:
 		if is_instance_valid(_ui.knoepfe.get(n)):
 			_ui.knoepfe[n].get_parent().queue_free()
@@ -87,6 +145,10 @@ func neu() -> void:
 
 
 func _ende() -> void:
+	var runde := _runde
+	get_tree().create_timer(2.0).timeout.connect(func() -> void:
+		if is_inside_tree() and runde == _runde and not is_instance_valid(_szene):
+			_nachher())
 	if feld.punkte > feld.rekord and art != "kicker":
 		feld.rekord = feld.punkte
 		var w := Speicher.lesen("bonus")
@@ -95,6 +157,7 @@ func _ende() -> void:
 
 
 func abbauen() -> void:
+	_szene_weg()
 	for n: String in ["bonus_neu", "bonus_zu", "bonus_1", "bonus_2"]:
 		_ui.knoepfe.erase(n)
 	visible = false
@@ -104,7 +167,7 @@ func abbauen() -> void:
 ## Fuer die Browsertests
 func zustand() -> Dictionary:
 	var z := feld.zustand()
-	z.merge({"art": art, "punkte": feld.punkte, "aus": feld.aus, "finger": feld.finger.size()})
+	z.merge({"szene": _szene.zustand() if is_instance_valid(_szene) else null, "art": art, "punkte": feld.punkte, "aus": feld.aus, "finger": feld.finger.size()})
 	return z
 
 
@@ -142,6 +205,19 @@ class Feld extends Control:
 
 	func zustand() -> Dictionary:
 		return {}
+
+	func geschichte(_d: Dictionary) -> void:
+		pass
+
+	## Fuer die Rahmengeschichte: Wurde gespielt, und wie ging es aus?
+	func gespielt() -> bool:
+		return punkte > 0
+
+	func fall() -> String:
+		return ""
+
+	func antworten() -> Array:
+		return []
 
 	func fertig() -> void:
 		aus = true
@@ -232,6 +308,7 @@ class Flipper extends Feld:
 	var faktor := 1
 	var blitz := [0.0, 0.0, 0.0, 0.0, 0.0]
 	var _waende: Array[PackedVector2Array] = []
+	var marke := {}          ## Rekord einer Figur aus dem Paket: {nom, points}
 	var _still := 0.0
 	var _zeit := 0.0         ## seit dem Abschuss
 	var _gerettet := false   ## frueh verlorene Kugel kommt einmal zurueck
@@ -448,6 +525,9 @@ class Flipper extends Feld:
 		schrift(str(punkte), Vector2(118, 115), 46)
 		schrift("RECORD", Vector2(882, 70), 22, Color(0.45, 0.45, 0.55))
 		schrift(str(maxi(rekord, punkte)), Vector2(882, 115), 46)
+		if not marke.is_empty():
+			schrift(marke.nom, Vector2(882, 180), 22, Color(0.45, 0.45, 0.55))
+			schrift(str(int(marke.points)), Vector2(882, 220), 38, Color(0.36, 0.55, 0.42) if punkte >= marke.points else TINTE)
 		for i in kugeln:
 			draw_circle(Vector2(88 + i * 30, 170), 10, Color(0.55, 0.58, 0.66), true, -1, true)
 		for i in 2:
@@ -460,6 +540,12 @@ class Flipper extends Feld:
 			schrift("Encore un essai !", t + Vector2(241, 399), 26)
 		if aus:
 			tafel("Partie terminée", "%d points" % punkte)
+
+	func geschichte(d: Dictionary) -> void:
+		marke = d.get("marke", {})
+
+	func fall() -> String:
+		return "record" if punkte >= marke.get("points", INF) else "normal"
 
 	func zustand() -> Dictionary:
 		return {"wartet": wartet, "kugeln": kugeln, "links": gedrueckt(0), "rechts": gedrueckt(1), "ort": [ort.x, ort.y]}
@@ -651,6 +737,12 @@ class Kicker extends Feld:
 			kasten(Rect2(390, 180, 220, 84), HELL, 22, FARBE[jubel], 4)
 			schrift("But !", Vector2(500, 222), 44, FARBE[jubel].darkened(0.3))
 
+	func gespielt() -> bool:
+		return tore[0] + tore[1] > 0
+
+	func fall() -> String:
+		return "deux" if spieler_zahl == 2 else "arret" if not aus else "gagne" if tore[0] >= ZIEL else "perdu"
+
 	func zustand() -> Dictionary:
 		return {"tore": tore, "schub": schub, "spieler": spieler_zahl, "ort": [ball.x, ball.y]}
 
@@ -660,7 +752,9 @@ class Kicker extends Feld:
 class Kisten extends Feld:
 	const H := 78.0
 	const BODEN := 640.0
-	var turm := []           ## [Mitte, Breite, Farbton]
+	var turm := []           ## [Mitte, Breite, Farbton, Titel]
+	var titel := []          ## Bildtitel fuer die Kisten, leer ohne Paket
+	var _nr := 0
 	var haengt := {}
 	var faellt := {}
 	var truemmer := []
@@ -672,6 +766,8 @@ class Kisten extends Feld:
 
 	func neu() -> void:
 		clip_contents = true
+		titel.shuffle()
+		_nr = 0
 		turm = []
 		truemmer = []
 		faellt = {}
@@ -684,7 +780,8 @@ class Kisten extends Feld:
 		_naechste()
 
 	func _naechste() -> void:
-		haengt = {"b": maxf(105, randf_range(140, 185) - turm.size() * 2.0), "ton": randf()}
+		haengt = {"b": maxf(105, randf_range(140, 185) - turm.size() * 2.0), "ton": randf(), "titel": titel[_nr % titel.size()] if titel.size() else ""}
+		_nr += 1
 
 	func kran() -> float:
 		var weit := minf(290, 220 + turm.size() * 7.0)
@@ -695,7 +792,7 @@ class Kisten extends Feld:
 
 	func runter(_nr: int, _p: Vector2) -> void:
 		if not aus and faellt.is_empty() and not haengt.is_empty():
-			faellt = {"x": kran(), "y": kamera_y() + 150, "v": 0.0, "b": haengt.b, "ton": haengt.ton}
+			faellt = {"x": kran(), "y": kamera_y() + 150, "v": 0.0, "b": haengt.b, "ton": haengt.ton, "titel": haengt.titel}
 			haengt = {}
 			laut.emit("klick")
 
@@ -733,7 +830,7 @@ class Kisten extends Feld:
 		if daneben:
 			leben -= 1
 			var s := signf(x - turm[-1][0])
-			truemmer.append({"p": Vector2(x, oben() - H / 2), "v": Vector2(s * 170, -120), "w": 0.0, "d": s * 3.5, "b": faellt.b, "ton": faellt.ton})
+			truemmer.append({"p": Vector2(x, oben() - H / 2), "v": Vector2(s * 170, -120), "w": 0.0, "d": s * 3.5, "b": faellt.b, "ton": faellt.ton, "titel": faellt.titel})
 			laut.emit("hilfe")
 			faellt = {}
 			if leben == 0:
@@ -741,7 +838,7 @@ class Kisten extends Feld:
 			else:
 				_naechste()
 			return
-		turm.append([x, faellt.b, faellt.ton])
+		turm.append([x, faellt.b, faellt.ton, faellt.titel])
 		punkte += 3 if genau else 1
 		lob = 0.9
 		lob_text = "Parfait ! +3" if genau else "+1"
@@ -749,7 +846,7 @@ class Kisten extends Feld:
 		faellt = {}
 		_naechste()
 
-	func _kiste(m: Vector2, b: float, ton: float, w := 0.0) -> void:
+	func _kiste(m: Vector2, b: float, ton: float, name_: String, w := 0.0) -> void:
 		draw_set_transform(_o + m * _m, w, Vector2(_m, _m))
 		var holz := Color(0.90, 0.74, 0.54).lerp(Color(0.84, 0.66, 0.48), ton)
 		var r := Rect2(-b / 2, -H / 2, b, H)
@@ -758,6 +855,14 @@ class Kisten extends Feld:
 			draw_line(Vector2(-b / 2 + 4, -H / 2 + i * H / 4), Vector2(b / 2 - 4, -H / 2 + i * H / 4), holz.darkened(0.14), 2)
 		for s in [-1, 1]:
 			draw_rect(Rect2(s * (b / 2 - 12) - 7, -H / 2 + 4, 14, H - 8), holz.lightened(0.14))
+		if name_ != "":
+			var gross := 21
+			while gross > 11 and get_theme_default_font().get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, gross).x > b - 18:
+				gross -= 1
+			kasten(Rect2(-b / 2 + 5, -17, b - 10, 34), HELL, 3)
+			schrift(name_, Vector2.ZERO, gross)
+			draw_set_transform(_o, 0, Vector2(_m, _m))
+			return
 		kasten(Rect2(-24, -19, 48, 38), HELL, 3)
 		var rot := Color(0.80, 0.40, 0.36)
 		for s in [-1, 1]:
@@ -782,9 +887,9 @@ class Kisten extends Feld:
 		for i in turm.size():
 			var y := BODEN - i * H - H / 2 + kamera
 			if y < 760:
-				_kiste(Vector2(turm[i][0], y), turm[i][1], turm[i][2])
+				_kiste(Vector2(turm[i][0], y), turm[i][1], turm[i][2], turm[i][3])
 		for t: Dictionary in truemmer:
-			_kiste(t.p + Vector2(0, kamera), t.b, t.ton, t.w)
+			_kiste(t.p + Vector2(0, kamera), t.b, t.ton, t.titel, t.w)
 		# Kran
 		var x := kran()
 		draw_rect(Rect2(120, 14, 760, 20), Color(0.45, 0.58, 0.76))
@@ -797,9 +902,9 @@ class Kisten extends Feld:
 		if not haengt.is_empty() and not aus:
 			for s in [-1, 1]:
 				draw_line(Vector2(x, tief), Vector2(x + s * haengt.b * 0.36, 150 - H / 2), Color(0.35, 0.36, 0.42), 3, true)
-			_kiste(Vector2(x, 150), haengt.b, haengt.ton)
+			_kiste(Vector2(x, 150), haengt.b, haengt.ton, haengt.titel)
 		if not faellt.is_empty():
-			_kiste(Vector2(faellt.x, faellt.y + kamera), faellt.b, faellt.ton)
+			_kiste(Vector2(faellt.x, faellt.y + kamera), faellt.b, faellt.ton, faellt.titel)
 		if lob > 0:
 			schrift(lob_text, Vector2(500, 250 - (0.9 - lob) * 40), 40, Color(0.60, 0.27, 0.27, minf(1, lob * 2)))
 		schrift("CAISSES", Vector2(60, 90), 20, Color(0.45, 0.45, 0.55))
@@ -812,6 +917,26 @@ class Kisten extends Feld:
 			kasten(Rect2(26 + i * 24, 310, 20, 20), Color(0.86, 0.66, 0.46) if i < leben else Color(0.80, 0.82, 0.86), 4)
 		if aus:
 			tafel("Partie terminée", "%d caisses · %d points" % [turm.size(), punkte])
+
+	func geschichte(d: Dictionary) -> void:
+		titel = d.get("titres", []).duplicate()
+
+	func gespielt() -> bool:
+		return turm.size() > 0
+
+	func fall() -> String:
+		return "haut" if turm.size() >= 6 else "bas"
+
+	## Die unterste Kiste und zwei andere, moeglichst aus dem Stapel
+	func antworten() -> Array:
+		var unten: String = turm[0][3]
+		var andere := []
+		var stapel := turm.map(func(k: Array) -> String: return k[3])
+		stapel.shuffle()
+		for n: String in stapel + titel:
+			if n != unten and n not in andere and andere.size() < 2:
+				andere.append(n)
+		return [{"fr": unten, "ok": true}, {"fr": andere[0]}, {"fr": andere[1]}]
 
 	func zustand() -> Dictionary:
 		return {"kisten": turm.size(), "leben": leben, "kran": kran(), "turm": turm[-1][0] if turm.size() else 500.0, "faellt": not faellt.is_empty()}

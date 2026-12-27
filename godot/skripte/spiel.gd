@@ -424,7 +424,7 @@ func _vorspann_bauen() -> void:
 
 func _vorspann_an(weiter_: bool) -> void:
 	if not weiter_:
-		_xp_leeren(["vorspann", "fall"])
+		_xp_leeren(["vorspann", "fall", "bonus"])
 	_vorspann_bauen()
 	vorspann.fertig.connect(_vorspann_fertig)
 	vorspann.beginnen(weiter_)
@@ -469,7 +469,7 @@ func _bilanz(schluss := false) -> String:
 	var b := xp.bericht() if schluss else {}
 	if b.is_empty():
 		return t
-	return "%s : %d XP\nSans faute : %d sur %d" % [b.rang.fr, b.xp, b.gut, b.von] + ("\n%s, fehlerfrei: %d von %d" % [b.rang.de, b.gut, b.von] if regler.de else "")
+	return "%s : %d XP\nSans faute : %d sur %d" % [b.rang.fr, b.xp, b.gut, b.von] + ("\nBonus : +%d XP" % b.bonus if b.bonus else "") + ("\n%s, fehlerfrei: %d von %d" % [b.rang.de, b.gut, b.von] if regler.de else "")
 
 
 func _xp_neu(n: int) -> void:
@@ -735,6 +735,13 @@ func bonus_auf(n: String) -> void:
 			_zeigen())
 
 
+func bonus_werten(n: String, gut: bool) -> void:
+	if gut:
+		xp.richtig("bonus", n)
+	else:
+		xp.daneben("bonus", n)
+
+
 func _antippen(n: String) -> void:
 	var o := gehalten if gehalten in kern.taschen(e) else ""
 	gehalten = ""
@@ -847,7 +854,7 @@ func _carnet() -> void:
 		return
 	_karte = true
 	_neue_notiz = false
-	ui.carnet(e.notes, kern.d, _toene(kern.d.akte))
+	ui.carnet(e.notes, kern.d, _toene(kern.d.akte), xp.stempel())
 
 
 func _toene(liste: Array) -> Dictionary:

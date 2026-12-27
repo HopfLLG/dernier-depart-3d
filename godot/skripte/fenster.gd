@@ -485,7 +485,7 @@ func eingabe_leeren() -> void:
 	_eingabe = ""
 
 
-func carnet(notizen: Array, d: Dictionary, akte: Dictionary) -> void:
+func carnet(notizen: Array, d: Dictionary, akte: Dictionary, stempel := false) -> void:
 	var v := karte("Carnet d’enquête", 760)
 	var r := ScrollContainer.new()
 	r.custom_minimum_size = Vector2(690, clampf(wurzel.size.y - 330, 240, 560))
@@ -508,7 +508,30 @@ func carnet(notizen: Array, d: Dictionary, akte: Dictionary) -> void:
 				_zeile(l, "     " + str(d.notizen[n].de), 17, LEISE)
 	if not akte.is_empty():
 		_toene(v, akte)
+	if stempel:
+		_stempel(v)
 	_knopf(v, "karte_zu", "Fermer", func() -> void: geschlossen.emit())
+
+
+## Stempel fuer alle drei Bonusspiele, etwas schief wie von Hand gesetzt
+func _stempel(v: Node) -> void:
+	var mitte := CenterContainer.new()
+	mitte.custom_minimum_size.y = 84
+	v.add_child(mitte)
+	var halter := Control.new()
+	halter.custom_minimum_size = Vector2(330, 60)
+	mitte.add_child(halter)
+	var l := Label.new()
+	l.text = "ÉQUIPE COMPLÈTE"
+	l.size = Vector2(330, 60)
+	l.pivot_offset = l.size / 2
+	l.rotation_degrees = -4
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 23)
+	l.add_theme_color_override("font_color", Color(0.72, 0.36, 0.38))
+	l.add_theme_stylebox_override("normal", _kasten(Color(1, 1, 1, 0), 10, 8, Color(0.80, 0.50, 0.50)))
+	halter.add_child(l)
 
 
 func ladestand(text: String) -> void:

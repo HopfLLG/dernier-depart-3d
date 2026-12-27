@@ -6,17 +6,21 @@ const Raummodelle := preload("res://skripte/raummodelle.gd")
 const EBENE := 2
 const NAH := 5.5  ## ab hier schaut die Person einen an
 ## Wer wie aussieht: Pruefsumme der Kennung -> Figur. Die Namen selbst stehen nur im Spielpaket.
-const AUSSEHEN := {"7746c2bf": "a", "2dc899c8": "b", "90cc33a4": "c", "65069fc7": "d", "c4cf94e7": "e", "b2744d30": "f", "4e7c524e": "g", "beca7a2d": "h", "a09d599c": "i", "1534cf2a": "j", "d41f1b7f": "c", "5c2a3441": "b", "0d05845a": "k", "156cf397": "l", "2ad4b476": "m"}
+const AUSSEHEN := {"7746c2bf": "a", "2dc899c8": "b", "90cc33a4": "c", "65069fc7": "d", "c4cf94e7": "e", "b2744d30": "f", "4e7c524e": "g", "beca7a2d": "h", "a09d599c": "i", "1534cf2a": "j", "d41f1b7f": "c", "5c2a3441": "b", "0d05845a": "k", "156cf397": "l", "2ad4b476": "m", "a98c4871": "j"}
+const UMGEFAERBT := "a98c4871"  ## teilt sich die Figur mit jemandem, traegt aber andere Farben
 const RUHE := {"a": "stehen", "b": "stehen", "c": "stehen", "d": "stehen_haende", "e": "stehen_huefte", "f": "stehen_huefte", "g": "stehen_haende", "h": "stehen_huefte", "i": "stehen", "j": "stehen", "k": "stehen", "l": "stehen", "m": "stehen"}
 const STOFF := """
 shader_type spatial;
 render_mode diffuse_lambert_wrap;
 uniform sampler2DArray flaechen : filter_linear_mipmap, repeat_enable;
+uniform float anders = 0.0;
 void fragment() {
 	float haut = smoothstep(0.8, 0.95, COLOR.a);
 	float stoff = step(0.45, COLOR.a) * (1.0 - haut);
 	float haar = step(0.2, COLOR.a) * step(COLOR.a, 0.45);
-	vec3 c = COLOR.rgb * COLOR.rgb;
+	vec3 roh = mix(COLOR.rgb, COLOR.grb, stoff * anders);
+	roh = mix(roh, vec3(0.80, 0.66, 0.42) * (0.55 + dot(COLOR.rgb, vec3(0.9))), haar * anders);
+	vec3 c = roh * roh;
 	// Gewebe aus derselben Stoffkachel wie die Moebel
 	float faden = texture(flaechen, vec3(UV, 11.0)).g / max(0.05, textureLod(flaechen, vec3(UV, 11.0), 8.0).g);
 	c *= mix(1.0, faden, 0.55 * stoff);
@@ -79,6 +83,9 @@ func _ready() -> void:
 		f.scale = Vector3.ONE * float(str(n.name).get_slice("_", 2)) / 174.0
 		n.layers = EBENE
 		n.material_override = _kleidung()
+		if person.sha256_text().left(8) == UMGEFAERBT:
+			n.material_override = _stoff.duplicate()
+			n.material_override.set_shader_parameter("anders", 1.0)
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_knochen = f.find_children("*", "Skeleton3D", true, false)[0]
 	for k: String in ["kopf", "brust", "kiefer", "lid", "brauen", "auge_l", "auge_r"]:
