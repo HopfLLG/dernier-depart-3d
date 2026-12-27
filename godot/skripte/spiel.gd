@@ -482,7 +482,36 @@ func _spielen(stand: Dictionary, geht_weiter := false) -> void:
 		_zeigen()
 
 
+## Fuer die Lehrkraft: ihr Code zum Ueberspringen und zwei Ziffern fuehren an eine Stelle des Vorspanns
+func _sprung(text: String) -> bool:
+	if demo or _vorspann_daten.is_empty() or text.length() != 6 or text.left(4) != str(_vorspann_daten.d.passer):
+		return false
+	var d: Dictionary = _vorspann_daten.d
+	var n := int(text.right(2)) - 1
+	var karten: Array = d.zeugen.karten.keys()
+	var z := func(teil: String) -> Dictionary: return {"szene": "zeitung", "station": d.schule.tisch, "gesehen": [], "z": {"teil": teil, "k": 0, "fertig": [], "antworten": {}}}
+	var t := func(teil: String, mit: Array, spuren := []) -> Dictionary: return {"szene": "zeugen", "station": d.schule.tisch, "gesehen": [],
+		"t": {"teil": teil, "klasse": false, "sitzung": "", "team": "", "rolle": "", "rang": 0, "fragen": [], "karten": mit, "spuren": spuren}}
+	var stellen := [null, {"szene": "schule", "station": d.schule.start, "gesehen": []}, {"szene": "schule", "station": d.schule.anruf, "gesehen": []},
+		{"szene": "schule", "station": d.schule.tisch, "gesehen": []}, z.call("artikel"), z.call("bogen"), z.call("guide"), z.call("welches"),
+		t.call("intro", []), t.call("fragen", []), t.call("leiste", karten), t.call("spuren", karten),
+		t.call("bericht", karten, d.zeugen.spuren.map(func(x: Dictionary) -> float: return float(x.id))), {"szene": "reise", "gesehen": []}, null]
+	if n < 0 or n >= stellen.size():
+		return false
+	ui.eingabe_leeren()
+	if n == 0:
+		_auftakt_an()
+	elif n == stellen.size() - 1:
+		_rueckfahrt("")
+	else:
+		Speicher.schreiben(Vorspann.MERK, stellen[n])
+		_vorspann_an(true)
+	return true
+
+
 func _stand_code(text: String) -> void:
+	if _sprung(text):
+		return
 	var s = kern.aus_code(text)
 	if s == null and text.length() == 8 and text.is_valid_int() and pakete.server_da():
 		# Acht Ziffern sind der Klassencode: hier getippt, holt er das Drehbuch neu
