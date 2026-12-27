@@ -89,6 +89,7 @@ await ablauf(async () => {
   for (let i = 0; i < 4 && (await v()).szene !== 'reise'; i++) { await knopf('weiter'); await pause(200) }
   await auf('Reise', (x) => x.szene === 'reise'); await pause(400); await bild('v-bahnhof'); await knopf('weiter'); await pause(4500); await bild('v-karte'); await knopf('weiter'); await pause(500); await bild('v-paris'); await knopf('wahl_ankommen')
   const w = await bis('Spiel', (w) => w.im_spiel && !w.vorspann, 20000); pruefe('Nach der Zugfahrt beginnt das Spiel', w.e.flags.length === 0)
+  await pause(500)  // der Browser sichert den Stand erst kurz nach dem Schreiben
   await laden('?probe', (w) => w.knoepfe.neu); pruefe('Nach dem Neuladen muss niemand den Vorspann wiederholen', !!(await p()).knoepfe.fortsetzen)
   await knopf('fortsetzen'); await bis('Spiel', (w) => w.im_spiel && !w.vorspann)
   // Ueberspringen mit Code
