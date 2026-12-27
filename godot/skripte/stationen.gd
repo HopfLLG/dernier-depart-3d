@@ -89,14 +89,52 @@ func _kasten(wo: Node, farbe := Color(1, 1, 1, 0.75), linie := Color(0.86, 0.80,
 func _hoeren(wo: Node, text: Dictionary, n: int, stueck: String) -> void:
 	var b := _knopf(wo, "hoeren", {"fr": text.fr % n, "de": text.de % n}, v.ton.bind(stueck))
 	b.set_meta("stueck", stueck)
-	b.custom_minimum_size.y = 60
-	v.ui.markieren(b, v.tonstueck == stueck)
+	# Gross, in eigener Farbe und mit Lautsprecher: Hier faengt die Aufgabe an
+	b.custom_minimum_size.y = 104
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size", 32 if not v.ui.de else 26)
+	var zeichen := Lautsprecher.new()
+	zeichen.name = "zeichen"
+	zeichen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zeichen.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	zeichen.offset_right = 116
+	b.add_child(zeichen)
+	_hoeren_farbe(b)
 
 
 func ton_steht() -> void:
 	var b = v.ui.knoepfe.get("hoeren")
 	if is_instance_valid(b):
-		v.ui.markieren(b, v.tonstueck == b.get_meta("stueck"))
+		_hoeren_farbe(b)
+
+
+func _hoeren_farbe(b: Button) -> void:
+	var an: bool = v.tonstueck == b.get_meta("stueck")
+	for art in ["normal", "hover", "pressed"]:
+		var s: StyleBoxFlat = v.ui._kasten(Color(1.0, 0.90, 0.68) if an else Color(0.985, 0.885, 0.860), 18, 18, Color(0.86, 0.64, 0.30) if an else Color(0.80, 0.52, 0.50))
+		s.set_border_width_all(3)
+		s.content_margin_left = 122
+		b.add_theme_stylebox_override(art, s)
+	b.get_node("zeichen").an = an
+
+
+## Hoersymbol: runder Knopf mit Lautsprecher, beim Abspielen laufen die Schallwellen
+class Lautsprecher extends Control:
+	var an := false
+	var _t := 0.0
+
+	func _process(dt: float) -> void:
+		_t = _t + dt if an else 0.0
+		queue_redraw()
+
+	func _draw() -> void:
+		var m := Vector2(66, size.y / 2)
+		draw_circle(m, 37, Color(0.72, 0.38, 0.38), true, -1, true)
+		var w := Color(1, 0.985, 0.96)
+		draw_colored_polygon(PackedVector2Array([m + Vector2(-22, -7), m + Vector2(-13, -7), m + Vector2(-1, -18), m + Vector2(-1, 18), m + Vector2(-13, 7), m + Vector2(-22, 7)]), w)
+		for k in 2:
+			var a := 1.0 if not an else 0.35 + 0.65 * maxf(0, sin(_t * 5.0 - k * 1.1))
+			draw_arc(m + Vector2(-1, 0), 11.0 + k * 9.0, -0.85, 0.85, 20, Color(w, a), 4, true)
 
 
 ## Erst noch einmal versuchen, dann ein Stichwort, dann die Loesung zeigen

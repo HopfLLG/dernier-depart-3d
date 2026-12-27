@@ -23,6 +23,15 @@ await ablauf(async () => {
   for (const id of Object.keys(S.stationen)) {
     if (id === S.tisch) break
     const s = S.stationen[id]
+    // Wer beim Hereinkommen wischt, muss den Anruf trotzdem sehen
+    if (id === S.anruf) {
+      await auf(id, (x) => x.station === id); for (let i = 0; i < 6; i++) await finger(700, 400, 500, 400)
+      await auf('Anruf', (x) => x.offen && !x.beschaeftigt); await pause(1500)
+      const blick = async () => { const d = (await v()).lon - S.tafel_mitte.u * 2 * Math.PI; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) }
+      pruefe('Wischen beim Hereinkommen: Blick geht zum Anruf', await blick() < 0.1, await blick())
+      await finger(700, 300, 300, 300); await finger(700, 300, 300, 300); await bild('v-weggewischt'); await knopf('weiter'); await pause(2000)
+      pruefe('Weggewischt: Beim nächsten Satz ist der Anruf wieder im Bild', await blick() < 0.1, await blick())
+    }
     await auf(id, (x) => x.station === id && !x.beschaeftigt); await pause(700)
     await bild('v-' + id); await lies()
     if (id === S.anruf) {
@@ -41,6 +50,7 @@ await ablauf(async () => {
   { const f = S.stationen[S.tisch].pfeile[0].id; if (!(await p()).knoepfe['pfeil_' + f]) { await knopf('rand_' + f); await pause(1800) } await bild('v-tisch2'); await knopf('pfeil_' + f) }
   // Zeitungen: beim ersten Artikel dreimal daneben
   await auf('Zeitung', (x) => x.tafel.startsWith('zeitung')); await pause(300)
+  await bild('v-artikel-still');
   await tippe('hoeren'); await pause(600); pruefe('Hörtext läuft', (await v()).ton === 'artikel-1'); await bild('v-artikel')
   for (const a of Z.artikel) {
     if (a.n === 1) for (let i = 0; i < 3; i++) { await tippe('artikel_4'); await pause(250) }

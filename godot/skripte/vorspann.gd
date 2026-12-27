@@ -175,6 +175,7 @@ func drehen(p: Dictionary, sofort := false) -> void:
 		_lat = lat
 		_ziel = null
 	else:
+		_druck = Vector2.INF
 		_ziel = Vector2(_lon + angle_difference(_lon, p.u * TAU), lat)
 
 
@@ -538,6 +539,8 @@ func zeigen() -> void:
 	var satz := "%d|%s" % [i, l.fr]
 	if satz != _sagt:
 		_sagt = satz
+		if is_instance_valid(_anruf):
+			drehen(d.schule.tafel_mitte)  # wer weggeschaut hat, sieht den Anruf wieder
 		klang.schweig()
 		if tonstueck == "":
 			klang.sprich(l.qui, l.fr, 0.35)
@@ -728,7 +731,8 @@ func auffrischen() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if spiel._karte or not _kugel.visible or is_instance_valid(tafel):
+	# Waehrend das Spiel selbst den Blick fuehrt, zaehlt Wischen nicht
+	if spiel._karte or _beschaeftigt or not _kugel.visible or is_instance_valid(tafel):
 		_druck = Vector2.INF
 		return
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
@@ -741,6 +745,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
 		_druck = e.position if e.pressed else Vector2.INF
+		# Im Anruf kehrt der Blick zum Bildschirm zurueck, ausser beim letzten Satz: „Retournez-vous !“
+		if not e.pressed and is_instance_valid(_anruf) and offen and (_antwort != null or i < zeilen.size() - 1):
+			drehen(d.schule.tafel_mitte)
 	elif (e is InputEventScreenDrag or e is InputEventMouseMotion) and _druck != Vector2.INF:
 		# Das Bild folgt dem Finger
 		var k: float = deg_to_rad(_kamera.fov) / ui.wurzel.size.y
