@@ -61,6 +61,9 @@ var _druck := Vector2.INF
 var _finger := -10000
 var _finger_nr := 0  ## wie in spieler.gd: Nummern sind auf dem iPad beliebig
 var _reise: Control
+var _tisch: Node3D
+const KICKER_ORT := "escalier"
+const KICKER_PFEIL := {"id": "kicker", "u": 0.56, "v": 0.525, "fr": "Baby-foot", "de": "Kicker", "nach": null, "zeilen": null, "tut": "kicker", "erst_nach": null}
 var _bahnhof: TextureRect
 var _bilanz := ""
 var _sagt := ""
@@ -212,7 +215,8 @@ func _ankommen(id: String, still := false) -> void:
 	if still:
 		zeigen()
 		return
-	_pfeile_bauen(s.pfeile)
+	_kicker(id)
+	_pfeile_bauen(s.pfeile + ([KICKER_PFEIL] if id == KICKER_ORT else []))
 	if not s.ankunft.is_empty() and id not in st.gesehen:
 		st.gesehen.append(id)
 		if id == d.schule.start:
@@ -349,6 +353,21 @@ func _blatt(art: String, ecken: Array) -> void:
 	_legen("tisch", ecken, s.get_texture())
 
 
+# --- Kicker im Treppenhaus ---
+
+func _kicker(id: String) -> void:
+	if is_instance_valid(_tisch):
+		_tisch.queue_free()
+	_tisch = null
+	if id != KICKER_ORT:
+		return
+	_tisch = preload("res://skripte/geraete.gd").bauen("kicker")
+	var r := richtung({"u": KICKER_PFEIL.u, "v": 0.5})
+	_tisch.position = Vector3(r.x, 0, r.z) * 3.5 + Vector3(0, -1.55, 0)
+	_tisch.rotation.y = atan2(-r.x, -r.z) + 0.35
+	add_child(_tisch)
+
+
 # --- Pfeile ---
 
 func _pfeile_weg() -> void:
@@ -361,11 +380,13 @@ func _pfeile_bauen(liste: Array) -> void:
 	_pfeile_weg()
 	for p: Dictionary in liste:
 		var b: Button = ui._knopf(_pfeile, "pfeil_" + str(p.id), ui._beide(p), _pfeil.bind(p))
-		if p.nach != null or p.tut != null:
+		if p.tut == "kicker":
+			b.add_theme_stylebox_override("normal", ui._kasten(Color(0.86, 0.94, 0.87), 22, 18, Color(0.55, 0.73, 0.60)))
+		elif p.nach != null or p.tut != null:
 			b.add_theme_stylebox_override("normal", ui._kasten(ui.MARKIERT, 22, 18, Color(0.86, 0.68, 0.36)))
 		b.add_theme_font_size_override("font_size", 24)
 		var h: Button = null
-		if p.nach != null or p.tut != null:
+		if p.nach != null or (p.tut != null and p.tut != "kicker"):
 			h = ui._knopf(_pfeile, "rand_" + str(p.id), ui._beide(p), drehen.bind(p))
 			h.add_theme_font_size_override("font_size", 19)
 			var z := Polygon2D.new()
@@ -384,6 +405,8 @@ func _pfeil(p: Dictionary) -> void:
 		_ankommen(p.nach)
 	elif p.zeilen != null:
 		sagen(p.zeilen)
+	elif p.tut == "kicker":
+		spiel.bonus_auf("kicker")
 	elif p.tut == "tisch":
 		klang.signal_("nehmen")
 		_pfeile_weg()

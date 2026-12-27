@@ -15,6 +15,10 @@ func _init(drehbuch: Dictionary) -> void:
 	_d = drehbuch
 	for r: Dictionary in _d.raeume:
 		_moebel.append_array(Raummodelle.sperren(r.lieu))
+	var geraete := preload("res://skripte/geraete.gd").plaetze(_d.raeume)
+	for n: String in geraete:
+		var g: Dictionary = geraete[n]
+		_moebel.append({"x0": g.x - g.b / 2, "x1": g.x + g.b / 2, "z0": g.z - g.t / 2, "z1": g.z + g.t / 2})
 	var feld := Rect2(_d.raeume[0].x0, _d.raeume[0].z0, 0, 0)
 	for r: Dictionary in _d.raeume:
 		feld = feld.merge(_rechteck(r))

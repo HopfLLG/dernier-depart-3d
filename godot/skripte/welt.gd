@@ -5,6 +5,7 @@ extends Node3D
 const Figur := preload("res://skripte/figur.gd")
 const Raummodelle := preload("res://skripte/raummodelle.gd")
 const Kistenszene := preload("res://skripte/kistenszene.gd")
+const Geraete := preload("res://skripte/geraete.gd")
 const TUERHOEHE := 2.25
 
 var figuren := {}  ## Stelle -> Figur
@@ -19,6 +20,7 @@ var stimmung := preload("res://skripte/stimmung.gd").new()
 var _waende := []   ## Bilder aus dem Paket: [Ort, Netz, Textur]
 var kiste: Node3D
 var _schoen := {}  ## Raeume mit Modell
+var geraete := {}  ## Automaten fuer die Bonusspiele
 
 
 func bauen(drehbuch: Dictionary, bilder := {}) -> void:
@@ -42,6 +44,20 @@ func bauen(drehbuch: Dictionary, bilder := {}) -> void:
 		_tuer(n, _d.tueren[n])
 	for n: String in _d.punkte:
 		_stelle(n, _d.punkte[n])
+	var plaetze := Geraete.plaetze(_d.raeume)
+	for n: String in plaetze:
+		var p: Dictionary = plaetze[n]
+		var k := _klotz(Vector3(p.x, 0.9, p.z), Vector3(p.b, 1.8, p.t), Color.WHITE, false)
+		k.set_meta("bonus", n)
+		var g := Geraete.bauen(n)
+		g.position.y = -0.9
+		g.rotation_degrees.y = p.dreh
+		k.add_child(g)
+		var l := _schild(p.name, Vector3(0, 1.08, 0), 26)
+		l.visibility_range_begin = 0.9
+		l.visibility_range_end = 6.0
+		k.add_child(l)
+		geraete[n] = k
 	_raute = MeshInstance3D.new()
 	var m := SphereMesh.new()
 	m.radius = 0.13
@@ -277,6 +293,8 @@ func sicht(von: Vector2, offen: Array) -> void:
 	for n: String in figuren:
 		var o: Vector2 = figuren[n].welt_ort()
 		figuren[n].visible = da.has(raum_bei(o).lieu) and von.distance_to(o) < 30.0
+	for n: String in geraete:
+		geraete[n].visible = da.has(Geraete.PLATZ[n].lieu)
 	for w: Array in _waende:
 		w[1].visible = da.has(raum_bei(w[0]).lieu)
 

@@ -12,6 +12,7 @@ const Klang := preload("res://skripte/klang.gd")
 const PAKET := "drehbuch"
 const Vorspann := preload("res://skripte/vorspann.gd")
 const Auftakt := preload("res://skripte/auftakt.gd")
+const Bonus := preload("res://skripte/bonus.gd")
 const STIMMEN := "stimmen"
 const VORSPANN := "vorspann"
 const NAMEN := {"vorspann": "Prologue", "stimmen": "Voix"}
@@ -60,6 +61,7 @@ var _nur_stimmen := false
 var vorspann: Node3D
 var _vorspann_daten := {}
 var auftakt: Node3D
+var bonus: Control
 var _passer := ""
 var _fehlt := {}        ## Pakete, die es auf dem Server nicht gibt
 
@@ -625,6 +627,11 @@ func _getippt(punkt: Vector2) -> void:
 		var n: String = k.get_meta("tuer")
 		var o := Vector2(kern.d.tueren[n].x, kern.d.tueren[n].z)
 		_hingehen(o, 3.2, 1.3, func() -> void: _gag(kern.zu(e, n)))
+	elif k.has_meta("bonus"):
+		var o := Vector2(k.position.x, k.position.z)
+		_hingehen(o, 1.7, 1.35, func() -> void:
+			spieler.schaue(o)
+			bonus_auf(k.get_meta("bonus")))
 	elif k.has_meta("boden"):
 		_hingehen(Vector2(t.position.x, t.position.z), 0, 0, Callable())
 
@@ -662,6 +669,31 @@ func _angekommen() -> void:
 	_dann = Callable()
 	if d.is_valid():
 		d.call()
+
+
+## Bonusspiel ueber dem Bild. Der Fall wartet, auch die Zeit in der Bilanz steht still
+func bonus_auf(n: String) -> void:
+	if bonus:
+		return
+	_ton_aus()
+	klang.schweig()
+	var karte := _karte
+	_karte = true
+	if im_spiel:
+		_zeigen()
+	bonus = Bonus.new()
+	ui.wurzel.add_child(bonus)
+	bonus.bauen(self, n)
+	get_viewport().disable_3d = true
+	var seit := Time.get_ticks_msec()
+	bonus.zu.connect(func() -> void:
+		get_viewport().disable_3d = false
+		_beginn += Time.get_ticks_msec() - seit
+		_karte = karte
+		bonus.abbauen()
+		bonus = null
+		if im_spiel:
+			_zeigen())
 
 
 func _antippen(n: String) -> void:
@@ -942,6 +974,8 @@ func _melden() -> void:
 			_vorspann_weg()
 			_vorspann_daten.d.klasse.url = w.get("klasse", _vorspann_daten.d.klasse.url)
 			_vorspann_an(true)
+		if w.has("bonus"):
+			bonus_auf(w.bonus)
 		if w.has("blick"):
 			spieler.pfad = PackedVector2Array()
 			spieler.ziel_drehung = null
@@ -949,7 +983,7 @@ func _melden() -> void:
 			spieler.schaue(Vector2(w.blick[2], w.blick[3]))
 			spieler.drehung = spieler.ziel_drehung
 			spieler.neigung = w.blick[4] if w.blick.size() > 4 else Spieler.NIVEAU
-			ui.wurzel.visible = false
+			ui.wurzel.visible = w.has("mit_ui")
 		if w.has("stelle") and f.is_empty() and not _karte:
 			gehalten = w.get("mit", "")
 			if w.get("gehen", false):
@@ -965,13 +999,17 @@ func _melden() -> void:
 		if kern.sichtbar(e, n) and not spieler.is_position_behind(v) and spieler.position.distance_to(v) < 14:
 			var s := spieler.unproject_position(v)
 			stellen[n] = [s.x, s.y]
+	var geraete := {}
+	for n: String in welt.geraete:
+		var s := spieler.unproject_position(welt.geraete[n].position)
+		geraete[n] = [s.x, s.y]
 	var g := preload("res://skripte/messung.gd").grafik()
 	JavaScriptBridge.eval("window.__probe=" + JSON.stringify({
 		"knoepfe": orte, "breite": sicht.x, "hoehe": sicht.y, "x": spieler.ort.x, "z": spieler.ort.y, "drehung": spieler.drehung,
-		"geht": not spieler.pfad.is_empty(), "stellen": stellen, "im_spiel": im_spiel, "karte": _karte, "e": e, "ziel": kern.ziel(e).point, "raute": welt._raute.visible,
+		"geht": not spieler.pfad.is_empty(), "stellen": stellen, "geraete": geraete, "im_spiel": im_spiel, "karte": _karte, "e": e, "ziel": kern.ziel(e).point, "raute": welt._raute.visible,
 		"knoten": f.get("knoten"), "zeile": f.zeilen[f.i].fr if not f.is_empty() and f.zeilen.size() else "", "offen": not f.is_empty(),
 		"unterkante": ui._dialog.get_global_rect().end.y if ui._dialog.visible else 0.0, "oberkante": ui._dialog.global_position.y if ui._dialog.visible else 0.0,
-		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "stimme": klang.spricht(), "mund": klang.mund(), "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo, "auftakt": auftakt._t if auftakt else -1.0, "vorspann": vorspann.zustand() if vorspann else null}), true)
+		"code": kern.code(e), "ton": _tonstueck, "spielt": _ton.playing, "stimme": klang.spricht(), "mund": klang.mund(), "wort": ui._wort_text.text if ui._wort.visible else "", "grafik": g, "fps": Engine.get_frames_per_second(), "demo": demo, "auftakt": auftakt._t if auftakt else -1.0, "vorspann": vorspann.zustand() if vorspann else null, "bonus": bonus.zustand() if bonus else null}), true)
 
 
 func _knopforte() -> Dictionary:
